@@ -1,45 +1,16 @@
-import AVKit
-import SwiftUI
-import UIKit
-
-public struct SeekbarView: UIViewRepresentable {
-    let player: AVPlayer
-
-    public init(player: AVPlayer) {
-        self.player = player
-    }
-
-    public func makeUIView(context: Context) -> Seekbar {
-        Seekbar(player)
-    }
-
-    public func updateUIView(_ uiView: Seekbar, context: Context) {
-        uiView.updatePlayer(player)
-    }
-
-    public func sizeThatFits(_ proposal: ProposedViewSize, uiView: Seekbar, context: Context) -> CGSize? {
-        let width = proposal.width ?? uiView.bounds.width
-        guard width > 0 else { return nil }
-        let fitting = uiView.systemLayoutSizeFitting(
-            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        )
-        return CGSize(width: width, height: fitting.height)
-    }
-}
-
+public import AVKit
 import Combine
+public import UIKit
 
 public final class Seekbar: UIControl {
     private(set) var player: AVPlayer
     let playbackButton = UIButton(configuration: .playback())
     private let timeLabel = TimeLabel()
     let slider = UISlider()
-    var timeObserver: Any? = nil
-    var durationObserver: AnyCancellable? = nil
-    var playbackObserver: AnyCancellable? = nil
-    var cancellables: Set<AnyCancellable> = []
+    private var timeObserver: Any? = nil
+    private var durationObserver: AnyCancellable? = nil
+    private var playbackObserver: AnyCancellable? = nil
+    private var cancellables: Set<AnyCancellable> = []
     private var isScrubbing: Bool = false
     private var wasPlayingBeforeScrub: Bool = false
     private var scrubGeneration: Int = 0
@@ -50,7 +21,7 @@ public final class Seekbar: UIControl {
 
     public init(_ player: AVPlayer) {
         self.player = player
-        super.init(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        super.init(frame: .zero)
 
         let stackView = UIStackView(arrangedSubviews: [
             playbackButton,
@@ -96,6 +67,7 @@ public final class Seekbar: UIControl {
         slider.addAction(endScrubAction, for: .touchUpOutside)
         slider.addAction(endScrubAction, for: .touchCancel)
 
+        syncState(from: player)
         bindPlayerObservers()
     }
 
@@ -110,15 +82,38 @@ public final class Seekbar: UIControl {
         wasPlayingBeforeScrub = false
 
         player = newPlayer
-        slider.value = 0
-        slider.maximumValue = 0
-        timeLabel.currentTime = nil
-        timeLabel.duration = nil
-
+        syncState(from: newPlayer)
         bindPlayerObservers()
         if superview != nil {
             addObserveTime()
         }
+    }
+
+    private func syncState(from player: AVPlayer) {
+        if let duration = player.currentItem?.duration,
+           duration.isNumeric,
+           duration.seconds.isFinite,
+           duration.seconds >= 0 {
+            slider.maximumValue = Float(duration.seconds)
+            timeLabel.duration = duration
+        } else {
+            slider.maximumValue = 0
+            timeLabel.duration = nil
+        }
+
+        let currentTime = player.currentTime()
+        if player.currentItem != nil,
+           currentTime.isNumeric,
+           currentTime.seconds.isFinite,
+           currentTime.seconds >= 0 {
+            slider.setValue(Float(currentTime.seconds), animated: false)
+            timeLabel.currentTime = currentTime
+        } else {
+            slider.setValue(0, animated: false)
+            timeLabel.currentTime = nil
+        }
+
+        slider.accessibilityValue = timeLabel.accessibilityValue
     }
 
     private func bindPlayerObservers() {
@@ -269,41 +264,4 @@ extension UIButton.Configuration {
 
 extension AVPlayer {
     var isPaused: Bool { rate == 0 }
-}
-
-fileprivate final class TimeLabel: UILabel {
-    var currentTime: CMTime? = nil {
-        didSet { update() }
-    }
-
-    var duration: CMTime? = nil {
-        didSet { update() }
-    }
-
-    init() {
-        super.init(frame: .null)
-        font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
-        textColor = .white
-        isAccessibilityElement = false
-        update()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    func update() {
-        let currentTimeText = string(for: currentTime)
-        let durationText = string(for: duration)
-        self.text = "\(currentTimeText) / \(durationText)"
-        self.accessibilityValue = "\(currentTimeText) of \(durationText)"
-    }
-
-    func string(for time: CMTime?) -> String {
-        guard let time, time.isNumeric, time.seconds.isFinite, time.seconds >= 0 else { return "--:--" }
-        let duration = time.seconds
-        let minutes = Int(duration / 60)
-        let seconds = Int(duration.truncatingRemainder(dividingBy: 60))
-        return String(format: "%02d:%02d", minutes, seconds)
-    }
 }

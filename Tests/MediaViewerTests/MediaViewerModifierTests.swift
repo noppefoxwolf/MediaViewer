@@ -1,0 +1,68 @@
+import SwiftUI
+import UIKit
+import XCTest
+@testable import MediaViewer
+@testable import MediaViewerSwiftUI
+
+@MainActor
+private final class SelectionBox {
+    var value: PreviewPage? = nil
+}
+
+@MainActor
+private struct TestHostView: View {
+    @Binding var selectedItem: PreviewPage?
+    let items: [PreviewPage]
+
+    var body: some View {
+        Color.clear
+            .mediaViewer(item: $selectedItem, items: items)
+    }
+}
+
+@MainActor
+final class MediaViewerModifierTests: XCTestCase {
+    func testModifierViewConstruction() {
+        let page = PreviewPage(viewControllerProvider: { UIViewController() })
+        let view = Color.clear.mediaViewer(item: .constant(page), items: [page])
+        XCTAssertNotNil(view)
+    }
+
+    func testModifierPresentsAndDismissesPreviewControllerInWindow() async throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let page1 = PreviewPage(viewControllerProvider: { UIViewController() })
+        let page2 = PreviewPage(viewControllerProvider: { UIViewController() })
+        let selection = SelectionBox()
+
+        let binding = Binding<PreviewPage?>(
+            get: { selection.value },
+            set: { selection.value = $0 }
+        )
+
+        let hostingController = UIHostingController(
+            rootView: TestHostView(selectedItem: binding, items: [page1, page2])
+        )
+        window.rootViewController = hostingController
+        window.makeKeyAndVisible()
+        hostingController.view.layoutIfNeeded()
+
+        XCTAssertNil(hostingController.presentedViewController)
+
+        selection.value = page2
+        hostingController.rootView = TestHostView(selectedItem: binding, items: [page1, page2])
+        hostingController.view.layoutIfNeeded()
+
+        for _ in 0..<20 where hostingController.presentedViewController == nil {
+            await Task.yield()
+        }
+
+        let presented = try XCTUnwrap(hostingController.presentedViewController as? PreviewController)
+        XCTAssertEqual(presented.currentPreviewItemIndex, 1)
+        XCTAssertEqual(presented.previewPages.count, 2)
+
+        selection.value = nil
+        hostingController.rootView = TestHostView(selectedItem: binding, items: [page1, page2])
+        hostingController.view.layoutIfNeeded()
+        XCTAssertTrue(presented.isBeingDismissed || hostingController.presentedViewController == nil)
+    }
+}

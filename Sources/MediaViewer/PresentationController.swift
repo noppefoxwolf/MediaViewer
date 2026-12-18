@@ -8,6 +8,8 @@ final class PresentationController: UIPresentationController {
             return
         }
         containerView?.addSubview(presentedView)
+        presentedView.frame = frameOfPresentedViewInContainerView
+        presentedView.layoutIfNeeded()
 
         previewController
             .topView?
@@ -17,20 +19,24 @@ final class PresentationController: UIPresentationController {
             .alpha = 0
 
         let fromTransition: CGAffineTransform
-        let fromScale: Double
+        let fromScale: CGFloat
         let transitionView = previewController.currentTransitionView
         if let containerView,
            let transitionView,
-           containerView.bounds.width > 0,
-           transitionView.bounds.width > 0 {
-            let point = transitionView
-                .convert(transitionView.bounds, to: containerView)
-                .applying(.init(
+           transitionView.window != nil,
+           containerView.bounds.width > 0 {
+            let convertedRect = transitionView.convert(transitionView.bounds, to: containerView)
+            if convertedRect.width > 0 {
+                let point = convertedRect.applying(.init(
                     translationX: -containerView.bounds.midX,
                     y: -containerView.bounds.midY
                 ))
-            fromTransition = CGAffineTransform(translationX: point.midX, y: point.midY)
-            fromScale = transitionView.bounds.width / containerView.bounds.width
+                fromTransition = CGAffineTransform(translationX: point.midX, y: point.midY)
+                fromScale = convertedRect.width / containerView.bounds.width
+            } else {
+                fromTransition = .identity
+                fromScale = 0.85
+            }
         } else {
             fromTransition = .identity
             fromScale = 0.85
