@@ -34,12 +34,13 @@ open class PreviewController: UIViewController {
 
     var wasBarHidden: Bool = false
     private var isKeyboardPaging: Bool = false
+    private var keyboardPagingGeneration: Int = 0
     private lazy var tapGesture = UITapGestureRecognizer(target: self, action: #selector(onTap))
 
     let pageViewController = PageViewController(
         transitionStyle: .scroll,
         navigationOrientation: .horizontal,
-        options: [.interPageSpacing : UIStackView.spacingUseSystem]
+        options: [.interPageSpacing: 20]
     )
 
     public var currentPreviewItemIndex: Int = 0 {
@@ -179,9 +180,16 @@ open class PreviewController: UIViewController {
         let page = previewPages[index]
         let vc = PreviewItemViewController(page, index: index)
         let shouldAnimate = !isKeyboardPaging
-        isKeyboardPaging = shouldAnimate
+        if shouldAnimate {
+            isKeyboardPaging = true
+        }
+        keyboardPagingGeneration &+= 1
+        let generation = keyboardPagingGeneration
         pageViewController.setViewControllers([vc], direction: direction, animated: shouldAnimate) { [weak self] _ in
-            self?.isKeyboardPaging = false
+            MainActor.assumeIsolated {
+                guard let self, self.keyboardPagingGeneration == generation else { return }
+                self.isKeyboardPaging = false
+            }
         }
         currentPreviewItemIndex = index
         updatePageAttachment()
@@ -229,6 +237,7 @@ open class PreviewController: UIViewController {
         case .began:
             guard presentedViewController == nil,
                   !isBeingDismissed,
+                  !isBeingPresented,
                   presentingViewController != nil,
                   presenter.interactiveTransition == nil else {
                 return
@@ -248,7 +257,9 @@ open class PreviewController: UIViewController {
             guard let interactiveTransition = presenter.interactiveTransition else { return }
             let velocity = gesture.velocity(in: view)
             let projectedTranslationY = translation.y + velocity.y * 0.15
-            if abs(projectedTranslationY) > 60 {
+            let sameDirection = (translation.y == 0) || ((projectedTranslationY > 0) == (translation.y > 0))
+            if sameDirection && abs(projectedTranslationY) > 60 {
+                interactiveTransition.reversed = projectedTranslationY < 0
                 interactiveTransition.finish { [weak self] in
                     if self?.presenter.interactiveTransition === interactiveTransition {
                         self?.presenter.interactiveTransition = nil
@@ -284,10 +295,15 @@ open class PreviewController: UIViewController {
         guard let itemVC = pageViewController.viewControllers?.first as? PreviewItemViewController else {
             return false
         }
-        return itemVC.children.contains { child in
-            guard let scrollView = child.view as? UIScrollView else { return false }
-            return scrollView.zoomScale > scrollView.minimumZoomScale + 0.01
+        return containsZoomedScrollView(in: itemVC.view)
+    }
+
+    private func containsZoomedScrollView(in view: UIView) -> Bool {
+        if let scrollView = view as? UIScrollView,
+           scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 {
+            return true
         }
+        return view.subviews.contains { containsZoomedScrollView(in: $0) }
     }
 }
 
@@ -300,6 +316,7 @@ extension PreviewController: UIGestureRecognizerDelegate {
         }
         guard presentedViewController == nil,
               !isBeingDismissed,
+              !isBeingPresented,
               presentingViewController != nil,
               presenter.interactiveTransition == nil,
               !isCurrentItemZoomed else {
@@ -415,7 +432,11 @@ private final class NavigationBarOverlayView: UIView {
         if let navigationBar, hitView.isDescendant(of: navigationBar) {
             let hasInteractiveAncestor = sequence(first: hitView, next: { $0.superview })
                 .prefix(while: { $0 !== navigationBar })
-                .contains { $0 is UIControl }
+                .contains { view in
+                    view is UIControl
+                        || !(view.gestureRecognizers?.isEmpty ?? true)
+                        || view.isAccessibilityElement
+                }
             return hasInteractiveAncestor ? hitView : nil
         }
         return hitView

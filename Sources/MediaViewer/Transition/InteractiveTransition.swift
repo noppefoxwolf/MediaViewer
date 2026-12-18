@@ -19,7 +19,7 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
     private func animateToPosition(
         transform: CATransform3D,
         backgroundColor: UIColor,
-        completion: @escaping (Bool) -> Void
+        completion: @escaping @MainActor (Bool) -> Void
     ) {
         guard let transitionContext = transitionContext,
               let view = previewControllerView else {
@@ -35,7 +35,9 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
             view.layer.transform = transform
             transitionContext.containerView.backgroundColor = backgroundColor
         } completion: { finished in
-            completion(finished)
+            MainActor.assumeIsolated {
+                completion(finished)
+            }
         }
     }
 
