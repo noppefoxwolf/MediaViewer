@@ -34,16 +34,17 @@ public final class Seekbar: UIControl {
     let playbackButton = UIButton(configuration: .playback())
     private let timeLabel = TimeLabel()
     let slider = UISlider()
-    let sliderControlValue = PassthroughSubject<Float, Never>()
     var timeObserver: Any? = nil
     var durationObserver: AnyCancellable? = nil
     var playbackObserver: AnyCancellable? = nil
     var cancellables: Set<AnyCancellable> = []
-    
+    private var isScrubbing: Bool = false
+    private var wasPlayingBeforeScrub: Bool = false
+
     public init(_ player: AVPlayer) {
         self.player = player
         super.init(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
-        
+
         let stackView = UIStackView(arrangedSubviews: [
             playbackButton,
             slider,
@@ -51,7 +52,7 @@ public final class Seekbar: UIControl {
         ])
         stackView.axis = .horizontal
         stackView.spacing = UIStackView.spacingUseSystem
-        
+
         stackView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stackView)
         NSLayoutConstraint.activate([
@@ -61,48 +62,40 @@ public final class Seekbar: UIControl {
             stackView.leftAnchor.constraint(equalTo: leftAnchor),
             rightAnchor.constraint(equalTo: stackView.rightAnchor),
         ])
-        
-        playbackButton.addAction(UIAction { [unowned self] _ in
-            onTapPlaybackButton()
+
+        playbackButton.addAction(UIAction { [weak self] _ in
+            self?.onTapPlaybackButton()
         }, for: .primaryActionTriggered)
-        
+
         slider.tintColor = .white
         if #available(iOS 26.0, visionOS 26.0, *) {
             slider.sliderStyle = .thumbless
         }
 
-        slider.addAction(UIAction { [unowned self] _ in
-            sliderControlValue.send(slider.value)
-        }, for: .primaryActionTriggered)
-        
-        sliderControlValue
-            .throttle(for: 1, scheduler: DispatchQueue.main, latest: false)
-            .sink { [weak self] _ in
-                self?.player.pause()
-            }.store(in: &cancellables)
-        
-        sliderControlValue
-            .debounce(for: 1, scheduler: DispatchQueue.main)
-            .sink { [weak self] value in
-                let time = CMTime(
-                    seconds: Double(value),
-                    preferredTimescale: 600
-                )
-                self?.player.seek(to: time, completionHandler: { [weak self] _ in
-                    self?.player.play()
-                })
-            }.store(in: &cancellables)
-        
+        slider.addAction(UIAction { [weak self] _ in
+            self?.beginScrubbing()
+        }, for: .touchDown)
+
+        slider.addAction(UIAction { [weak self] _ in
+            self?.scrubChanged()
+        }, for: .valueChanged)
+
+        let endScrubAction = UIAction { [weak self] _ in
+            self?.endScrubbing()
+        }
+        slider.addAction(endScrubAction, for: .touchUpInside)
+        slider.addAction(endScrubAction, for: .touchUpOutside)
+        slider.addAction(endScrubAction, for: .touchCancel)
+
         addObservePlayback()
-        
+
         player.publisher(for: \.currentItem)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] currentItem in
                 self?.addObserveDuration(currentItem)
             }.store(in: &cancellables)
-        
     }
-    
+
     public override func didMoveToSuperview() {
         super.didMoveToSuperview()
         if superview != nil {
@@ -111,9 +104,37 @@ public final class Seekbar: UIControl {
             removeObserveTime()
         }
     }
-    
+
     required init?(coder: NSCoder) { fatalError() }
-    
+
+    private func beginScrubbing() {
+        isScrubbing = true
+        wasPlayingBeforeScrub = !player.isPaused
+        player.pause()
+    }
+
+    private func scrubChanged() {
+        let time = CMTime(seconds: Double(slider.value), preferredTimescale: 600)
+        timeLabel.currentTime = time
+        player.currentItem?.cancelPendingSeeks()
+        player.seek(to: time)
+    }
+
+    private func endScrubbing() {
+        let time = CMTime(seconds: Double(slider.value), preferredTimescale: 600)
+        let shouldResume = wasPlayingBeforeScrub
+        player.currentItem?.cancelPendingSeeks()
+        player.seek(to: time) { [weak self] finished in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isScrubbing = false
+                if finished, shouldResume, self.superview != nil {
+                    self.player.play()
+                }
+            }
+        }
+    }
+
     func onTapPlaybackButton() {
         if player.isPaused {
             player.play()
@@ -121,7 +142,7 @@ public final class Seekbar: UIControl {
             player.pause()
         }
     }
-    
+
     func addObservePlayback() {
         playbackObserver = player.publisher(for: \.rate)
             .receive(on: DispatchQueue.main)
@@ -130,16 +151,19 @@ public final class Seekbar: UIControl {
                 self?.playbackButton.configuration = .playback(paused: paused)
             }
     }
-    
+
     func addObserveDuration(_ item: AVPlayerItem?) {
         if let item {
             durationObserver = item.publisher(for: \.duration)
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] time in
-                    let maximumValue = Float(time.seconds)
-                    if maximumValue.isNormal {
-                        self?.slider.maximumValue = maximumValue
-                        self?.timeLabel.duration = time
+                    guard let self else { return }
+                    if time.isNumeric, time.seconds.isFinite, time.seconds >= 0 {
+                        self.slider.maximumValue = Float(time.seconds)
+                        self.timeLabel.duration = time
+                    } else {
+                        self.slider.maximumValue = 0
+                        self.timeLabel.duration = nil
                     }
                 }
         } else {
@@ -147,9 +171,8 @@ public final class Seekbar: UIControl {
             slider.maximumValue = 0
             timeLabel.duration = nil
         }
-        
     }
-    
+
     func addObserveTime() {
         removeObserveTime()
         let interval = CMTime(
@@ -161,16 +184,16 @@ public final class Seekbar: UIControl {
             queue: DispatchQueue.main,
             using: { [weak self] time in
                 MainActor.assumeIsolated {
-                    let value = Float(time.seconds)
-                    if value.isNormal {
-                        self?.slider.setValue(value, animated: false)
-                        self?.timeLabel.currentTime = time
+                    guard let self, !self.isScrubbing, !self.slider.isTracking else { return }
+                    if time.isNumeric, time.seconds.isFinite, time.seconds >= 0 {
+                        self.slider.setValue(Float(time.seconds), animated: false)
+                        self.timeLabel.currentTime = time
                     }
                 }
             }
         )
     }
-    
+
     func removeObserveTime() {
         guard let timeObserver else { return }
         player.removeTimeObserver(timeObserver)
@@ -195,30 +218,30 @@ fileprivate final class TimeLabel: UILabel {
     var currentTime: CMTime? = nil {
         didSet { update() }
     }
-    
+
     var duration: CMTime? = nil {
         didSet { update() }
     }
-    
+
     init() {
         super.init(frame: .null)
         font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
         textColor = .white
         update()
     }
-    
+
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
-    
+
     func update() {
         let currentTimeText = string(for: currentTime)
         let durationText = string(for: duration)
         self.text = "\(currentTimeText) / \(durationText)"
     }
-    
+
     func string(for time: CMTime?) -> String {
-        guard let time, time.seconds.isFinite, time.seconds >= 0 else { return "--:--" }
+        guard let time, time.isNumeric, time.seconds.isFinite, time.seconds >= 0 else { return "--:--" }
         let duration = time.seconds
         let minutes = Int(duration / 60)
         let seconds = Int(duration.truncatingRemainder(dividingBy: 60))
