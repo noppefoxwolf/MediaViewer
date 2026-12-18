@@ -27,7 +27,8 @@ final class PresentAnimator: Animator {
         animator.addAnimations {
             previewController
                 .topView?
-                .transform = .identity
+                .layer
+                .transform = CATransform3DIdentity
         }
         animator.addCompletion { _ in
             MainActor.assumeIsolated {

@@ -5,7 +5,12 @@ final class NavigationController: WorkaroundNavigationController {
         super.viewDidLoad()
         setBarHidden(false, animated: false)
         
-        navigationBar.standardAppearance.configureWithTransparentBackground()
+        let navigationBarAppearance = UINavigationBarAppearance()
+        navigationBarAppearance.configureWithTransparentBackground()
+        navigationBar.standardAppearance = navigationBarAppearance
+        navigationBar.compactAppearance = navigationBarAppearance
+        navigationBar.scrollEdgeAppearance = navigationBarAppearance
+        navigationBar.compactScrollEdgeAppearance = navigationBarAppearance
         navigationBar.tintColor = .white
         
         hidesBarsOnTap = true

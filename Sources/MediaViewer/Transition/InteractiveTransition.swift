@@ -18,7 +18,7 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
     }
     
     private func animateToPosition(
-        transform: CGAffineTransform,
+        transform: CATransform3D,
         backgroundColor: UIColor,
         completion: @escaping (Bool) -> Void
     ) {
@@ -33,7 +33,7 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
             delay: 0,
             options: .curveEaseOut
         ) {
-            view.transform = transform
+            view.layer.transform = transform
             transitionContext.containerView.backgroundColor = backgroundColor
         } completion: { finished in
             completion(finished)
@@ -51,7 +51,11 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
         
         if let view = previewControllerView {
             let translation = transitionContext.containerView.bounds.height * clampedPercent * (reversed ? -1 : 1)
-            view.transform = CGAffineTransform(translationX: 0, y: translation)
+            // Use layer.transform instead of view.transform to avoid triggering safeAreaInsets recalculation during dismiss.
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            view.layer.transform = CATransform3DMakeTranslation(0, translation, 0)
+            CATransaction.commit()
             transitionContext.containerView.backgroundColor = UIColor.black.withAlphaComponent(1.0 - clampedPercent)
         }
         
@@ -64,7 +68,7 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
         transitionContext.cancelInteractiveTransition()
         
         animateToPosition(
-            transform: .identity,
+            transform: CATransform3DIdentity,
             backgroundColor: .black
         ) { _ in
             transitionContext.completeTransition(false)
@@ -77,7 +81,7 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
         transitionContext.finishInteractiveTransition()
         
         let finalTranslation = transitionContext.containerView.bounds.height * (reversed ? -1 : 1)
-        let finalTransform = CGAffineTransform(translationX: 0, y: finalTranslation)
+        let finalTransform = CATransform3DMakeTranslation(0, finalTranslation, 0)
         
         animateToPosition(
             transform: finalTransform,

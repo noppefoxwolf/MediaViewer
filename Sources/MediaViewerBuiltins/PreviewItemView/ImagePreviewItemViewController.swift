@@ -25,6 +25,14 @@ public final class ImagePreviewItemViewController: UIViewController, UIScrollVie
         scrollView.showsHorizontalScrollIndicator = false
         scrollView.contentInsetAdjustmentBehavior = .never
         
+        // Hide scroll edge blur effects on iOS 26+ so they do not linger at the top during dismiss transitions.
+        #if swift(>=6.2)
+        if #available(iOS 26.0, visionOS 26.0, *) {
+            scrollView.topEdgeEffect.isHidden = true
+            scrollView.bottomEdgeEffect.isHidden = true
+        }
+        #endif
+        
         imageView.backgroundColor = .clear
         imageView.contentMode = .scaleAspectFit
         imageView.isUserInteractionEnabled = true

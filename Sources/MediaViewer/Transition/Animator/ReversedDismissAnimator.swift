@@ -12,12 +12,12 @@ final class ReversedDismissAnimator: Animator {
         animator.addAnimations {
             transitionContext.containerView.backgroundColor = .clear
             previewController
-                .internalNavigationController
-                .topViewController?
-                .view
-                .transform = CGAffineTransform(
-                    translationX: 0,
-                    y: -transitionContext.containerView.bounds.height
+                .topView?
+                .layer
+                .transform = CATransform3DMakeTranslation(
+                    0,
+                    -transitionContext.containerView.bounds.height,
+                    0
                 )
         }
         animator.addCompletion { _ in

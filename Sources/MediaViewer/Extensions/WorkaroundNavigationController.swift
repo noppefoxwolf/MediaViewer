@@ -40,6 +40,8 @@ open class WorkaroundNavigationController: UINavigationController {
         isNavigationBarHidden = hidden
         onNavigationBarHiddenChanged?(hidden, animated)
         
+        // Fade alpha alongside transform so any bar edge effect extending beyond bounds does not remain visible.
+        let toAlpha: CGFloat = hidden ? 0 : 1
         let toTransform: CGAffineTransform
         if hidden {
             toTransform = CGAffineTransform(
@@ -56,10 +58,12 @@ open class WorkaroundNavigationController: UINavigationController {
                 curve: .easeInOut
             )
             animator.addAnimations { [weak self] in
+                self?.navigationBar.alpha = toAlpha
                 self?.navigationBar.transform = toTransform
             }
             animator.startAnimation()
         } else {
+            navigationBar.alpha = toAlpha
             navigationBar.transform = toTransform
         }
     }

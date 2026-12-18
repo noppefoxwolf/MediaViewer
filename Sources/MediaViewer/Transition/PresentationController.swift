@@ -28,7 +28,10 @@ final class PresentationController: UIPresentationController {
         }
         previewController
             .topView?
-            .transform = fromTransition.scaledBy(x: fromScale, y: fromScale)
+            .layer
+            .transform = CATransform3DMakeAffineTransform(
+                fromTransition.scaledBy(x: fromScale, y: fromScale)
+            )
     }
     
     override func dismissalTransitionDidEnd(_ completed: Bool) {
