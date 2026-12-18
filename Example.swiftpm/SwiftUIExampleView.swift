@@ -5,8 +5,8 @@ import UIKit
 
 struct SwiftUIExampleView: View {
     @State private var selectedItem: PreviewPage?
+    @State private var previewPages = ExampleItem.samples.map(\.mediaPage)
 
-    private let previewPages = ExampleItem.samples.map(\.mediaPage)
     private let columns = [
         GridItem(.adaptive(minimum: 150), spacing: 8)
     ]
