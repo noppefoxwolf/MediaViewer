@@ -1,5 +1,5 @@
 import SwiftUI
-import XCTest
+import Testing
 @testable import MediaViewer
 
 @MainActor
@@ -7,9 +7,11 @@ private final class TestCounter {
     var value = 0
 }
 
+@Suite
 @MainActor
-final class BottomAttachmentTests: XCTestCase {
-    func testSharedAttachmentIDReusesExistingView() {
+struct BottomAttachmentTests {
+    @Test
+    func sharedAttachmentIDReusesExistingView() {
         let model = BottomAttachmentModel()
         let counter = TestCounter()
 
@@ -23,17 +25,18 @@ final class BottomAttachmentTests: XCTestCase {
         }
 
         model.setAttachment(first)
-        XCTAssertEqual(counter.value, 1)
-        XCTAssertEqual(model.attachmentID, "shared-id")
-        XCTAssertNotNil(model.attachmentView)
-        XCTAssertTrue(model.hasVisibleAttachments)
+        #expect(counter.value == 1)
+        #expect(model.attachmentID == "shared-id")
+        #expect(model.attachmentView != nil)
+        #expect(model.hasVisibleAttachments)
 
         model.setAttachment(second)
-        XCTAssertEqual(counter.value, 1)
-        XCTAssertEqual(model.attachmentID, "shared-id")
+        #expect(counter.value == 1)
+        #expect(model.attachmentID == "shared-id")
     }
 
-    func testSwitchingAttachmentIDAndNilAttachment() {
+    @Test
+    func switchingAttachmentIDAndNilAttachment() {
         let model = BottomAttachmentModel()
         let counter = TestCounter()
 
@@ -48,50 +51,53 @@ final class BottomAttachmentTests: XCTestCase {
 
         model.setAttachment(a)
         model.setAttachment(b)
-        XCTAssertEqual(counter.value, 2)
-        XCTAssertEqual(model.attachmentID, "id-b")
-        XCTAssertNotNil(model.attachmentView)
-        XCTAssertTrue(model.hasVisibleAttachments)
+        #expect(counter.value == 2)
+        #expect(model.attachmentID == "id-b")
+        #expect(model.attachmentView != nil)
+        #expect(model.hasVisibleAttachments)
 
         model.setAttachment(nil)
-        XCTAssertNil(model.attachmentID)
-        XCTAssertNil(model.attachmentView)
-        XCTAssertFalse(model.hasVisibleAttachments)
+        #expect(model.attachmentID == nil)
+        #expect(model.attachmentView == nil)
+        #expect(!model.hasVisibleAttachments)
     }
 
-    func testIsHiddenToggle() {
+    @Test
+    func isHiddenToggle() {
         let model = BottomAttachmentModel()
-        XCTAssertFalse(model.isHidden)
+        #expect(!model.isHidden)
 
         model.setHidden(true, animated: false)
-        XCTAssertTrue(model.isHidden)
+        #expect(model.isHidden)
 
         model.setHidden(false, animated: false)
-        XCTAssertFalse(model.isHidden)
+        #expect(!model.isHidden)
     }
 
-    func testOwnerScopedClearingVsForceClearing() {
+    @Test
+    func ownerScopedClearingVsForceClearing() {
         let model = BottomAttachmentModel()
         let ownerA = NSObject()
         let ownerB = NSObject()
 
         model.setItemAttachment(AnyView(Text("Item A")), ownerID: ObjectIdentifier(ownerA), animated: false)
-        XCTAssertNotNil(model.itemAttachmentView)
-        XCTAssertTrue(model.hasVisibleAttachments)
+        #expect(model.itemAttachmentView != nil)
+        #expect(model.hasVisibleAttachments)
 
         model.clearItemAttachment(ownerID: ObjectIdentifier(ownerB), animated: false)
-        XCTAssertNotNil(model.itemAttachmentView)
+        #expect(model.itemAttachmentView != nil)
 
         model.clearItemAttachment(ownerID: ObjectIdentifier(ownerA), animated: false)
-        XCTAssertNil(model.itemAttachmentView)
-        XCTAssertFalse(model.hasVisibleAttachments)
+        #expect(model.itemAttachmentView == nil)
+        #expect(!model.hasVisibleAttachments)
 
         model.setItemAttachment(AnyView(Text("Item A2")), ownerID: ObjectIdentifier(ownerA), animated: false)
         model.clearItemAttachment(ownerID: nil, animated: false)
-        XCTAssertNil(model.itemAttachmentView)
+        #expect(model.itemAttachmentView == nil)
     }
 
-    func testDismissMediaViewerActionInvocationAndDefault() {
+    @Test
+    func dismissMediaViewerActionInvocationAndDefault() {
         let defaultAction = DismissMediaViewerAction()
         defaultAction()
 
@@ -100,6 +106,6 @@ final class BottomAttachmentTests: XCTestCase {
             counter.value += 1
         }
         customAction()
-        XCTAssertEqual(counter.value, 1)
+        #expect(counter.value == 1)
     }
 }

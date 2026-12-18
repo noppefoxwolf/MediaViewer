@@ -1,6 +1,6 @@
 import SwiftUI
+import Testing
 import UIKit
-import XCTest
 @testable import MediaViewer
 
 @MainActor
@@ -12,28 +12,31 @@ private final class StubPanGestureRecognizer: UIPanGestureRecognizer {
     }
 }
 
+@Suite
 @MainActor
-final class PreviewControllerTests: XCTestCase {
-    func testCurrentPreviewItemBounds() {
+struct PreviewControllerTests {
+    @Test
+    func currentPreviewItemBounds() {
         let controller = PreviewController()
         let firstPage = PreviewPage(viewControllerProvider: { UIViewController() })
         let secondPage = PreviewPage(viewControllerProvider: { UIViewController() })
         controller.previewPages = [firstPage, secondPage]
 
         controller.currentPreviewItemIndex = 0
-        XCTAssertTrue(controller.currentPreviewItem === firstPage)
+        #expect(controller.currentPreviewItem === firstPage)
 
         controller.currentPreviewItemIndex = 1
-        XCTAssertTrue(controller.currentPreviewItem === secondPage)
+        #expect(controller.currentPreviewItem === secondPage)
 
         controller.currentPreviewItemIndex = -1
-        XCTAssertNil(controller.currentPreviewItem)
+        #expect(controller.currentPreviewItem == nil)
 
         controller.currentPreviewItemIndex = 2
-        XCTAssertNil(controller.currentPreviewItem)
+        #expect(controller.currentPreviewItem == nil)
     }
 
-    func testClampingOnShrinkAndEmptyReset() {
+    @Test
+    func clampingOnShrinkAndEmptyReset() {
         let controller = PreviewController()
         let firstPage = PreviewPage(viewControllerProvider: { UIViewController() })
         let secondPage = PreviewPage(viewControllerProvider: { UIViewController() })
@@ -41,22 +44,23 @@ final class PreviewControllerTests: XCTestCase {
         controller.currentPreviewItemIndex = 1
         controller.loadViewIfNeeded()
 
-        XCTAssertTrue(controller.currentPreviewItem === secondPage)
-        XCTAssertEqual((controller.pageViewController.viewControllers?.first as? PreviewItemViewController)?.index, 1)
+        #expect(controller.currentPreviewItem === secondPage)
+        #expect((controller.pageViewController.viewControllers?.first as? PreviewItemViewController)?.index == 1)
 
         controller.previewPages = [firstPage]
-        XCTAssertEqual(controller.currentPreviewItemIndex, 0)
-        XCTAssertTrue(controller.currentPreviewItem === firstPage)
-        XCTAssertEqual((controller.pageViewController.viewControllers?.first as? PreviewItemViewController)?.index, 0)
+        #expect(controller.currentPreviewItemIndex == 0)
+        #expect(controller.currentPreviewItem === firstPage)
+        #expect((controller.pageViewController.viewControllers?.first as? PreviewItemViewController)?.index == 0)
 
         controller.currentPreviewItemIndex = 2
         controller.previewPages = []
-        XCTAssertEqual(controller.currentPreviewItemIndex, 0)
-        XCTAssertNil(controller.currentPreviewItem)
-        XCTAssertFalse(controller.pageViewController.viewControllers?.first is PreviewItemViewController)
+        #expect(controller.currentPreviewItemIndex == 0)
+        #expect(controller.currentPreviewItem == nil)
+        #expect(!(controller.pageViewController.viewControllers?.first is PreviewItemViewController))
     }
 
-    func testPageViewControllerDataSourceBeforeAfterAndFallback() throws {
+    @Test
+    func pageViewControllerDataSourceBeforeAfterAndFallback() throws {
         let controller = PreviewController()
         let pages = [
             PreviewPage(viewControllerProvider: { UIViewController() }),
@@ -67,26 +71,27 @@ final class PreviewControllerTests: XCTestCase {
         controller.currentPreviewItemIndex = 1
         controller.loadViewIfNeeded()
 
-        let middleVC = try XCTUnwrap(controller.pageViewController.viewControllers?.first)
-        let beforeVC = try XCTUnwrap(
+        let middleVC = try #require(controller.pageViewController.viewControllers?.first)
+        let beforeVC = try #require(
             controller.pageViewController(controller.pageViewController, viewControllerBefore: middleVC) as? PreviewItemViewController
         )
-        let afterVC = try XCTUnwrap(
+        let afterVC = try #require(
             controller.pageViewController(controller.pageViewController, viewControllerAfter: middleVC) as? PreviewItemViewController
         )
 
-        XCTAssertEqual(beforeVC.index, 0)
-        XCTAssertEqual(afterVC.index, 2)
+        #expect(beforeVC.index == 0)
+        #expect(afterVC.index == 2)
 
-        XCTAssertNil(controller.pageViewController(controller.pageViewController, viewControllerBefore: beforeVC))
-        XCTAssertNil(controller.pageViewController(controller.pageViewController, viewControllerAfter: afterVC))
+        #expect(controller.pageViewController(controller.pageViewController, viewControllerBefore: beforeVC) == nil)
+        #expect(controller.pageViewController(controller.pageViewController, viewControllerAfter: afterVC) == nil)
 
         let nonItemVC = UIViewController()
-        XCTAssertNil(controller.pageViewController(controller.pageViewController, viewControllerBefore: nonItemVC))
-        XCTAssertNil(controller.pageViewController(controller.pageViewController, viewControllerAfter: nonItemVC))
+        #expect(controller.pageViewController(controller.pageViewController, viewControllerBefore: nonItemVC) == nil)
+        #expect(controller.pageViewController(controller.pageViewController, viewControllerAfter: nonItemVC) == nil)
     }
 
-    func testCurrentPreviewItemIndexSynchronizationOnPageTransition() {
+    @Test
+    func currentPreviewItemIndexSynchronizationOnPageTransition() {
         let controller = PreviewController()
         let pages = [
             PreviewPage(viewControllerProvider: { UIViewController() }),
@@ -105,7 +110,7 @@ final class PreviewControllerTests: XCTestCase {
             previousViewControllers: [],
             transitionCompleted: false
         )
-        XCTAssertEqual(controller.currentPreviewItemIndex, 0)
+        #expect(controller.currentPreviewItemIndex == 0)
 
         controller.pageViewController(
             controller.pageViewController,
@@ -113,11 +118,12 @@ final class PreviewControllerTests: XCTestCase {
             previousViewControllers: [],
             transitionCompleted: true
         )
-        XCTAssertEqual(controller.currentPreviewItemIndex, 1)
-        XCTAssertTrue(controller.currentPreviewItem === pages[1])
+        #expect(controller.currentPreviewItemIndex == 1)
+        #expect(controller.currentPreviewItem === pages[1])
     }
 
-    func testPreviewPageProviders() async {
+    @Test
+    func previewPageProviders() async {
         let expectedVC = UIViewController()
         let expectedThumbnailVC = UIViewController()
         let page = PreviewPage(
@@ -129,13 +135,14 @@ final class PreviewControllerTests: XCTestCase {
         )
 
         let vc = await page.makeViewController()
-        XCTAssertTrue(vc === expectedVC)
-        XCTAssertTrue(page.makeThumbnailViewController() === expectedThumbnailVC)
-        XCTAssertNotNil(page.attachment?.makeView())
-        XCTAssertNil(page.makeActivityItemsConfiguration())
+        #expect(vc === expectedVC)
+        #expect(page.makeThumbnailViewController() === expectedThumbnailVC)
+        #expect(page.attachment?.makeView() != nil)
+        #expect(page.makeActivityItemsConfiguration() == nil)
     }
 
-    func testIsCurrentItemZoomedWithNestedScrollViewBlocksVerticalPan() async throws {
+    @Test
+    func isCurrentItemZoomedWithNestedScrollViewBlocksVerticalPan() async throws {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         let hostVC = UIViewController()
         window.rootViewController = hostVC
@@ -159,30 +166,31 @@ final class PreviewControllerTests: XCTestCase {
         hostVC.present(controller, animated: false)
         controller.loadViewIfNeeded()
 
-        let itemVC = try XCTUnwrap(controller.pageViewController.viewControllers?.first as? PreviewItemViewController)
+        let itemVC = try #require(controller.pageViewController.viewControllers?.first as? PreviewItemViewController)
         itemVC.loadViewIfNeeded()
         for _ in 0..<20 where nestedScrollView.superview == nil {
             await Task.yield()
         }
-        XCTAssertNotNil(nestedScrollView.superview)
+        #expect(nestedScrollView.superview != nil)
 
         let pan = StubPanGestureRecognizer()
         pan.stubVelocity = CGPoint(x: 0, y: 300)
 
-        XCTAssertTrue(controller.gestureRecognizerShouldBegin(pan))
+        #expect(controller.gestureRecognizerShouldBegin(pan))
 
         nestedScrollView.zoomScale = 1.005
-        XCTAssertTrue(controller.gestureRecognizerShouldBegin(pan))
+        #expect(controller.gestureRecognizerShouldBegin(pan))
 
         nestedScrollView.zoomScale = 1.5
-        XCTAssertFalse(controller.gestureRecognizerShouldBegin(pan))
+        #expect(!controller.gestureRecognizerShouldBegin(pan))
 
         nestedScrollView.zoomScale = 1.0
         pan.stubVelocity = CGPoint(x: 300, y: 50)
-        XCTAssertFalse(controller.gestureRecognizerShouldBegin(pan))
+        #expect(!controller.gestureRecognizerShouldBegin(pan))
     }
 
-    func testSetAndClearItemAttachmentOwnerDoesNotCrashBeforeAndAfterLoad() {
+    @Test
+    func setAndClearItemAttachmentOwnerDoesNotCrashBeforeAndAfterLoad() {
         let controller = PreviewController()
         let ownerA = NSObject()
         let ownerB = NSObject()
@@ -196,7 +204,8 @@ final class PreviewControllerTests: XCTestCase {
         controller.clearItemAttachment(owner: nil, animated: true)
     }
 
-    func testInteractiveTransitionWithoutContextInvokesCompletionCleanly() {
+    @Test
+    func interactiveTransitionWithoutContextInvokesCompletionCleanly() {
         let transition = InteractiveTransition()
         transition.update(0.5)
 
@@ -204,13 +213,13 @@ final class PreviewControllerTests: XCTestCase {
         transition.cancel {
             cancelCalled = true
         }
-        XCTAssertTrue(cancelCalled)
+        #expect(cancelCalled)
 
         var finishCalled = false
         transition.finish {
             finishCalled = true
         }
-        XCTAssertTrue(finishCalled)
+        #expect(finishCalled)
 
         transition.cancel(completion: nil)
         transition.finish(completion: nil)

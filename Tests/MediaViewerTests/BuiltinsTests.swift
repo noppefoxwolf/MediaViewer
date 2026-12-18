@@ -1,47 +1,51 @@
 import AVFoundation
+import Testing
 import UIKit
-import XCTest
 @testable import MediaViewer
 @testable import MediaViewerBuiltins
 
+@Suite
 @MainActor
-final class BuiltinsTests: XCTestCase {
+struct BuiltinsTests {
     private func timeLabel(in seekbar: Seekbar) -> UILabel? {
         let stackView = seekbar.subviews.first as? UIStackView
         return stackView?.arrangedSubviews.last as? UILabel
     }
 
-    func testSeekbarTimeFormatter() {
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: nil), "--:--")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: .invalid), "--:--")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: .indefinite), "--:--")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: CMTime(seconds: -5, preferredTimescale: 600)), "--:--")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: CMTime(seconds: .nan, preferredTimescale: 600)), "--:--")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: CMTime(seconds: .infinity, preferredTimescale: 600)), "--:--")
+    @Test
+    func seekbarTimeFormatter() {
+        #expect(SeekbarTimeFormatter.string(for: nil) == "--:--")
+        #expect(SeekbarTimeFormatter.string(for: .invalid) == "--:--")
+        #expect(SeekbarTimeFormatter.string(for: .indefinite) == "--:--")
+        #expect(SeekbarTimeFormatter.string(for: CMTime(seconds: -5, preferredTimescale: 600)) == "--:--")
+        #expect(SeekbarTimeFormatter.string(for: CMTime(seconds: .nan, preferredTimescale: 600)) == "--:--")
+        #expect(SeekbarTimeFormatter.string(for: CMTime(seconds: .infinity, preferredTimescale: 600)) == "--:--")
 
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: .zero), "00:00")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: CMTime(seconds: 65, preferredTimescale: 600)), "01:05")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: CMTime(seconds: 3599, preferredTimescale: 600)), "59:59")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: CMTime(seconds: 3600, preferredTimescale: 600)), "01:00:00")
-        XCTAssertEqual(SeekbarTimeFormatter.string(for: CMTime(seconds: 3661, preferredTimescale: 600)), "01:01:01")
+        #expect(SeekbarTimeFormatter.string(for: .zero) == "00:00")
+        #expect(SeekbarTimeFormatter.string(for: CMTime(seconds: 65, preferredTimescale: 600)) == "01:05")
+        #expect(SeekbarTimeFormatter.string(for: CMTime(seconds: 3599, preferredTimescale: 600)) == "59:59")
+        #expect(SeekbarTimeFormatter.string(for: CMTime(seconds: 3600, preferredTimescale: 600)) == "01:00:00")
+        #expect(SeekbarTimeFormatter.string(for: CMTime(seconds: 3661, preferredTimescale: 600)) == "01:01:01")
     }
 
-    func testSeekbarInitializersAndDefaultState() {
+    @Test
+    func seekbarInitializersAndDefaultState() {
         let player = AVPlayer()
         let seekbar1 = Seekbar(player)
         let seekbar2 = Seekbar(player: player)
 
         for seekbar in [seekbar1, seekbar2] {
-            XCTAssertTrue(seekbar.player === player)
-            XCTAssertEqual(seekbar.slider.maximumValue, 0)
-            XCTAssertEqual(seekbar.playbackButton.accessibilityLabel, "Play")
-            XCTAssertEqual(seekbar.slider.accessibilityLabel, "Seek position")
-            XCTAssertEqual(timeLabel(in: seekbar)?.text, "--:-- / --:--")
-            XCTAssertEqual(timeLabel(in: seekbar)?.accessibilityValue, "--:-- of --:--")
+            #expect(seekbar.player === player)
+            #expect(seekbar.slider.maximumValue == 0)
+            #expect(seekbar.playbackButton.accessibilityLabel == "Play")
+            #expect(seekbar.slider.accessibilityLabel == "Seek position")
+            #expect(timeLabel(in: seekbar)?.text == "--:-- / --:--")
+            #expect(timeLabel(in: seekbar)?.accessibilityValue == "--:-- of --:--")
         }
     }
 
-    func testSeekbarTimeLabelUpdatesViaScrubAndDuration() {
+    @Test
+    func seekbarTimeLabelUpdatesViaScrubAndDuration() {
         let player = AVPlayer()
         let seekbar = Seekbar(player)
         let label = timeLabel(in: seekbar)
@@ -51,27 +55,28 @@ final class BuiltinsTests: XCTestCase {
 
         seekbar.slider.value = 0
         seekbar.slider.sendActions(for: .valueChanged)
-        XCTAssertEqual(label?.text, "00:00 / --:--")
-        XCTAssertEqual(seekbar.slider.accessibilityValue, "00:00 of --:--")
+        #expect(label?.text == "00:00 / --:--")
+        #expect(seekbar.slider.accessibilityValue == "00:00 of --:--")
 
         seekbar.slider.value = 65
         seekbar.slider.sendActions(for: .valueChanged)
-        XCTAssertEqual(label?.text, "01:05 / --:--")
+        #expect(label?.text == "01:05 / --:--")
 
         seekbar.slider.value = 3661
         seekbar.slider.sendActions(for: .valueChanged)
-        XCTAssertEqual(label?.text, "01:01:01 / --:--")
+        #expect(label?.text == "01:01:01 / --:--")
 
         seekbar.slider.value = -5
         seekbar.slider.sendActions(for: .valueChanged)
-        XCTAssertEqual(label?.text, "--:-- / --:--")
+        #expect(label?.text == "--:-- / --:--")
 
         seekbar.addObserveDuration(nil)
-        XCTAssertEqual(seekbar.slider.maximumValue, 0)
-        XCTAssertEqual(label?.text, "--:-- / --:--")
+        #expect(seekbar.slider.maximumValue == 0)
+        #expect(label?.text == "--:-- / --:--")
     }
 
-    func testSeekbarUpdatePlayerResetsState() {
+    @Test
+    func seekbarUpdatePlayerResetsState() {
         let player1 = AVPlayer()
         let player2 = AVPlayer()
         let seekbar = Seekbar(player1)
@@ -79,67 +84,71 @@ final class BuiltinsTests: XCTestCase {
         seekbar.slider.maximumValue = 120
         seekbar.slider.value = 30
         seekbar.slider.sendActions(for: .valueChanged)
-        XCTAssertEqual(timeLabel(in: seekbar)?.text, "00:30 / --:--")
+        #expect(timeLabel(in: seekbar)?.text == "00:30 / --:--")
 
         seekbar.updatePlayer(player1)
-        XCTAssertEqual(seekbar.slider.value, 30)
+        #expect(seekbar.slider.value == 30)
 
         seekbar.updatePlayer(player2)
-        XCTAssertTrue(seekbar.player === player2)
-        XCTAssertEqual(seekbar.slider.value, 0)
-        XCTAssertEqual(seekbar.slider.maximumValue, 0)
-        XCTAssertEqual(timeLabel(in: seekbar)?.text, "--:-- / --:--")
+        #expect(seekbar.player === player2)
+        #expect(seekbar.slider.value == 0)
+        #expect(seekbar.slider.maximumValue == 0)
+        #expect(timeLabel(in: seekbar)?.text == "--:-- / --:--")
     }
 
-    func testSeekbarPlaybackButtonAccessibilityLabelTracksRate() async {
+    @Test
+    func seekbarPlaybackButtonAccessibilityLabelTracksRate() async {
         let player = AVPlayer()
         let seekbar = Seekbar(player)
-        XCTAssertEqual(seekbar.playbackButton.accessibilityLabel, "Play")
+        #expect(seekbar.playbackButton.accessibilityLabel == "Play")
 
         player.play()
         for _ in 0..<20 where seekbar.playbackButton.accessibilityLabel != "Pause" {
             await Task.yield()
         }
-        XCTAssertEqual(seekbar.playbackButton.accessibilityLabel, "Pause")
+        #expect(seekbar.playbackButton.accessibilityLabel == "Pause")
 
         player.pause()
         for _ in 0..<20 where seekbar.playbackButton.accessibilityLabel != "Play" {
             await Task.yield()
         }
-        XCTAssertEqual(seekbar.playbackButton.accessibilityLabel, "Play")
+        #expect(seekbar.playbackButton.accessibilityLabel == "Play")
     }
 
-    func testImagePreviewItemViewControllerZoomScales() {
+    @Test
+    func imagePreviewItemViewControllerZoomScales() {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 1200))
         let largeImage = renderer.image { _ in }
 
         let vc = ImagePreviewItemViewController(image: largeImage)
         vc.loadViewIfNeeded()
 
-        XCTAssertEqual(vc.scrollView.minimumZoomScale, 1.0)
-        XCTAssertEqual(vc.scrollView.zoomScale, 1.0)
-        XCTAssertEqual(vc.doubleTapGesture.numberOfTapsRequired, 2)
-        XCTAssertTrue(vc.viewForZooming(in: vc.scrollView) === vc.imageView)
+        #expect(vc.scrollView.minimumZoomScale == 1.0)
+        #expect(vc.scrollView.zoomScale == 1.0)
+        #expect(vc.doubleTapGesture.numberOfTapsRequired == 2)
+        #expect(vc.viewForZooming(in: vc.scrollView) === vc.imageView)
 
         vc.view.frame = CGRect(x: 0, y: 0, width: 300, height: 300)
         vc.view.layoutIfNeeded()
-        XCTAssertEqual(vc.scrollView.maximumZoomScale, 4.0, accuracy: 0.001)
+        #expect(abs(vc.scrollView.maximumZoomScale - 4.0) < 0.001)
 
         vc.scrollView.setZoomScale(2.0, animated: false)
-        XCTAssertEqual(vc.scrollView.zoomScale, 2.0, accuracy: 0.001)
+        #expect(abs(vc.scrollView.zoomScale - 2.0) < 0.001)
     }
 
-    func testPlayerPreviewItemViewControllerDefaults() {
+    @Test
+    func playerPreviewItemViewControllerDefaults() {
         let player = AVPlayer()
         let vc = PlayerPreviewItemViewController(player: player)
         vc.loadViewIfNeeded()
 
         let unavailableView = vc.view.subviews.compactMap { $0 as? UIContentUnavailableView }.first
-        XCTAssertNotNil(unavailableView)
-        XCTAssertEqual(unavailableView?.isHidden, true)
+        #expect(unavailableView != nil)
+        #expect(unavailableView?.isHidden == true)
     }
 
-    func testThumbnailViewControllerLoadsImage() async {
+    @Test
+    func thumbnailViewControllerLoadsImage() async {
         let expected = UIImage()
         let vc = ThumbnailViewController {
             expected
@@ -149,11 +158,12 @@ final class BuiltinsTests: XCTestCase {
         for _ in 0..<20 where vc.thumbnailImageView.image == nil {
             await Task.yield()
         }
-        XCTAssertTrue(vc.thumbnailImageView.image === expected)
-        XCTAssertEqual(vc.thumbnailImageView.contentMode, .scaleAspectFit)
+        #expect(vc.thumbnailImageView.image === expected)
+        #expect(vc.thumbnailImageView.contentMode == .scaleAspectFit)
     }
 
-    func testThumbnailViewControllerCancelsTaskOnDeinit() async {
+    @Test
+    func thumbnailViewControllerCancelsTaskOnDeinit() async {
         let (cancelStream, cancelContinuation) = AsyncStream<Void>.makeStream()
 
         do {
@@ -174,6 +184,6 @@ final class BuiltinsTests: XCTestCase {
             cancelled = true
             break
         }
-        XCTAssertTrue(cancelled)
+        #expect(cancelled)
     }
 }
