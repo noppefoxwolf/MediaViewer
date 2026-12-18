@@ -62,7 +62,7 @@ private final class BarViewController: UIViewController {
         }
         
         navigationItem.rightBarButtonItem = UIBarButtonItem(
-            image: UIImage(systemName: "ellipsis"),
+            systemItem: .action,
             primaryAction: UIAction { [weak self] _ in
                 self?.uiDelegate?.presentActivityActionTriggered()
             }
