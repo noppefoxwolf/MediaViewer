@@ -8,15 +8,20 @@ struct BottomAttachmentStateTests {
         var state = BottomAttachmentState<String>()
         #expect(!state.hasVisibleAttachments)
 
-        #expect(state.updatePageAttachment(id: "post-1"))
+        let firstChanged = state.updatePageAttachment(id: "post-1")
+        #expect(firstChanged)
         #expect(state.attachmentID == "post-1")
         #expect(state.hasVisibleAttachments)
 
-        #expect(!state.updatePageAttachment(id: "post-1"))
-        #expect(state.updatePageAttachment(id: "post-2"))
+        let sameIDChanged = state.updatePageAttachment(id: "post-1")
+        #expect(!sameIDChanged)
+
+        let nextIDChanged = state.updatePageAttachment(id: "post-2")
+        #expect(nextIDChanged)
         #expect(state.attachmentID == "post-2")
 
-        #expect(state.updatePageAttachment(id: nil))
+        let clearedChanged = state.updatePageAttachment(id: nil)
+        #expect(clearedChanged)
         #expect(!state.hasVisibleAttachments)
     }
 
@@ -27,15 +32,18 @@ struct BottomAttachmentStateTests {
         #expect(state.hasVisibleAttachments)
         #expect(state.itemAttachmentOwnerID == "page-a")
 
-        #expect(!state.clearItemAttachment(ownerID: "page-b"))
+        let clearedByOther = state.clearItemAttachment(ownerID: "page-b")
+        #expect(!clearedByOther)
         #expect(state.hasItemAttachment)
 
-        #expect(state.clearItemAttachment(ownerID: "page-a"))
+        let clearedByOwner = state.clearItemAttachment(ownerID: "page-a")
+        #expect(clearedByOwner)
         #expect(!state.hasItemAttachment)
         #expect(!state.hasVisibleAttachments)
 
         state.setItemAttachment(present: true, ownerID: "page-a")
-        #expect(state.clearItemAttachment(ownerID: nil))
+        let forceCleared = state.clearItemAttachment(ownerID: nil)
+        #expect(forceCleared)
         #expect(!state.hasItemAttachment)
     }
 }
