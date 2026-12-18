@@ -51,6 +51,7 @@ targets: [
 import AVFoundation
 import MediaViewer
 import MediaViewerBuiltins
+import SwiftUI
 
 let pages = [
     PreviewPage(image: UIImage(named: "photo")!),

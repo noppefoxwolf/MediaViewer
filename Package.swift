@@ -28,7 +28,10 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "MediaViewer"
+            name: "MediaViewer",
+            resources: [
+                .copy("Resources/PrivacyInfo.xcprivacy")
+            ]
         ),
         .target(
             name: "MediaViewerBuiltins",
@@ -44,7 +47,11 @@ let package = Package(
         ),
         .testTarget(
             name: "MediaViewerTests",
-            dependencies: ["MediaViewer"]
+            dependencies: [
+                "MediaViewer",
+                "MediaViewerBuiltins",
+                "MediaViewerSwiftUI",
+            ]
         ),
     ]
 )
