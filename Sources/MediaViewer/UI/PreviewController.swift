@@ -18,10 +18,19 @@ open class PreviewController: UIViewController {
     
     let internalNavigationController = NavigationController(
         navigationBarClass: UINavigationBar.self,
-        toolbarClass: Toolbar.self
+        toolbarClass: nil
     )
     
-    var wasToolbarHidden: Bool = false
+    private let bottomAttachmentStackView: UIStackView = {
+        let stackView = UIStackView()
+        stackView.axis = .vertical
+        stackView.spacing = 8
+        stackView.alignment = .fill
+        stackView.translatesAutoresizingMaskIntoConstraints = false
+        return stackView
+    }()
+    
+    var wasBarHidden: Bool = false
     
     let pageViewController = PageViewController(
         transitionStyle: .scroll,
@@ -63,6 +72,17 @@ open class PreviewController: UIViewController {
         view.backgroundColor = .clear
         embed(internalNavigationController)
         internalNavigationController.setViewControllers([pageViewController], animated: false)
+        internalNavigationController.onNavigationBarHiddenChanged = { [weak self] hidden, animated in
+            self?.setBottomAttachmentHidden(hidden, animated: animated)
+        }
+        
+        view.addSubview(bottomAttachmentStackView)
+        NSLayoutConstraint.activate([
+            bottomAttachmentStackView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            view.safeAreaLayoutGuide.trailingAnchor.constraint(equalTo: bottomAttachmentStackView.trailingAnchor, constant: 16),
+            view.safeAreaLayoutGuide.bottomAnchor.constraint(equalTo: bottomAttachmentStackView.bottomAnchor, constant: 8),
+        ])
+        
         refreshCurrentPreviewItem()
         pageViewController.delegate = self
         pageViewController.dataSource = self
@@ -78,12 +98,47 @@ open class PreviewController: UIViewController {
         view.addGestureRecognizer(longPressGesture)
     }
     
+    public func setBottomAttachmentViews(_ views: [UIView]) {
+        for subview in bottomAttachmentStackView.arrangedSubviews {
+            bottomAttachmentStackView.removeArrangedSubview(subview)
+            subview.removeFromSuperview()
+        }
+        for view in views {
+            bottomAttachmentStackView.addArrangedSubview(view)
+        }
+    }
+    
+    private func setBottomAttachmentHidden(_ hidden: Bool, animated: Bool) {
+        let toAlpha: CGFloat = hidden ? 0 : 1
+        let toTransform: CGAffineTransform = hidden
+            ? CGAffineTransform(
+                translationX: 0,
+                y: view.safeAreaInsets.bottom + bottomAttachmentStackView.bounds.height + 16
+            )
+            : .identity
+        
+        if animated {
+            let animator = UIViewPropertyAnimator(
+                duration: UINavigationController.hideShowBarDuration,
+                curve: .easeInOut
+            )
+            animator.addAnimations { [weak self] in
+                self?.bottomAttachmentStackView.alpha = toAlpha
+                self?.bottomAttachmentStackView.transform = toTransform
+            }
+            animator.startAnimation()
+        } else {
+            bottomAttachmentStackView.alpha = toAlpha
+            bottomAttachmentStackView.transform = toTransform
+        }
+    }
+    
     @objc private func onPan(_ gesture: UIPanGestureRecognizer) {
         let translation = gesture.translation(in: gesture.view)
         switch gesture.state {
         case .began:
             presenter.interactiveTransition = InteractiveTransition()
-            wasToolbarHidden = internalNavigationController.isToolbarHidden
+            wasBarHidden = internalNavigationController.isNavigationBarHidden
             internalNavigationController.setBarHidden(true, animated: true)
             dismiss(animated: true)
         case .changed:
@@ -106,12 +161,12 @@ open class PreviewController: UIViewController {
             } else {
                 presenter.interactiveTransition?.cancel()
                 presenter.interactiveTransition = nil
-                internalNavigationController.setBarHidden(wasToolbarHidden, animated: true)
+                internalNavigationController.setBarHidden(wasBarHidden, animated: true)
             }
         case .cancelled, .failed:
             presenter.interactiveTransition?.cancel()
             presenter.interactiveTransition = nil
-            internalNavigationController.setBarHidden(wasToolbarHidden, animated: true)
+            internalNavigationController.setBarHidden(wasBarHidden, animated: true)
         default:
             break
         }
@@ -169,8 +224,7 @@ extension PreviewController: UIPageViewControllerDelegate {
 
 extension PreviewController: PageViewControllerUIDelegate {
     func dismissActionTriggered() {
-        internalNavigationController.setNavigationBarHidden(true, animated: true)
-        internalNavigationController.setToolbarHidden(true, animated: true)
+        internalNavigationController.setBarHidden(true, animated: true)
         dismiss(animated: true)
     }
     
@@ -201,7 +255,10 @@ extension PreviewController {
     }
 }
 
-fileprivate final class Toolbar: UIToolbar {
-    // TODO: self-resizing height
-    // TODO: transparency background when has any item
+public extension UIViewController {
+    var mediaPreviewController: PreviewController? {
+        sequence(first: parent, next: { $0?.parent })
+            .compactMap { $0 as? PreviewController }
+            .first
+    }
 }

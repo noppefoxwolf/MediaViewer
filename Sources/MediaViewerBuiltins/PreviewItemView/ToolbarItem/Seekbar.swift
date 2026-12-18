@@ -9,7 +9,7 @@ extension UIBarButtonItem {
 
 import Combine
 
-fileprivate final class Seekbar: UIControl {
+public final class Seekbar: UIControl {
     let player: AVPlayer
     let playbackButton = UIButton(configuration: .playback())
     private let timeLabel = TimeLabel()
@@ -20,7 +20,7 @@ fileprivate final class Seekbar: UIControl {
     var playbackObserver: AnyCancellable? = nil
     var cancellables: Set<AnyCancellable> = []
     
-    init(_ player: AVPlayer) {
+    public init(_ player: AVPlayer) {
         self.player = player
         super.init(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
         
@@ -85,7 +85,7 @@ fileprivate final class Seekbar: UIControl {
         
     }
     
-    override func didMoveToSuperview() {
+    public override func didMoveToSuperview() {
         super.didMoveToSuperview()
         if superview != nil {
             addObserveTime()

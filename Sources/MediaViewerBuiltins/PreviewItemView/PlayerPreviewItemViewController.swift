@@ -1,3 +1,4 @@
+import MediaViewer
 public import UIKit
 public import AVKit
 import os
@@ -65,16 +66,16 @@ public final class PlayerPreviewItemViewController: UIViewController {
         super.viewDidAppear(animated)
         logger.debug("\(#function)")
         player.play()
-        navigationController?.topViewController?.toolbarItems = [
-            UIBarButtonItem.seekbar(player)
-        ]
+        mediaPreviewController?.setBottomAttachmentViews([
+            Seekbar(player)
+        ])
     }
     
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         logger.debug("\(#function)")
         player.pause()
-        navigationController?.topViewController?.toolbarItems = []
+        mediaPreviewController?.setBottomAttachmentViews([])
     }
 }
 
