@@ -52,6 +52,13 @@ private struct MediaViewerPresentationAnchor: UIViewControllerRepresentable {
             selectedItem: item
         )
     }
+
+    static func dismantleUIViewController(
+        _ uiViewController: MediaViewerAnchorViewController,
+        coordinator: ()
+    ) {
+        uiViewController.dismissForDismantle()
+    }
 }
 
 private final class MediaViewerAnchorViewController: UIViewController {
@@ -74,10 +81,16 @@ private final class MediaViewerAnchorViewController: UIViewController {
         applyDesiredStateIfReady()
     }
 
+    func dismissForDismantle() {
+        desiredState = nil
+        dismissPreviewControllerIfNeeded()
+    }
+
     private func applyDesiredStateIfReady() {
-        guard isViewLoaded, view.window != nil, let desiredState else { return }
+        guard isViewLoaded, let desiredState else { return }
 
         if let selectedItem = desiredState.selectedItem {
+            guard view.window != nil else { return }
             presentPreviewControllerIfNeeded(
                 items: desiredState.items,
                 selectedItem: selectedItem
@@ -92,20 +105,22 @@ private final class MediaViewerAnchorViewController: UIViewController {
         selectedItem: PreviewPage
     ) {
         let itemIDs = items.map(\.id)
-        let currentPreviewItemIndex = items.firstIndex(where: { $0 === selectedItem }) ?? 0
+        let currentPreviewItemIndex = items.firstIndex(where: { $0 === selectedItem })
+            ?? items.firstIndex(where: { $0.id == selectedItem.id })
+            ?? 0
 
         if let previewController {
             guard !previewController.isBeingDismissed else { return }
             let pagesChanged = itemIDs != appliedItemIDs
             let selectionChanged = selectedItem.id != appliedSelectedItemID
 
-            if selectionChanged {
-                previewController.currentPreviewItemIndex = currentPreviewItemIndex
-                appliedSelectedItemID = selectedItem.id
-            }
             if pagesChanged {
                 previewController.previewPages = items
                 appliedItemIDs = itemIDs
+            }
+            if pagesChanged || selectionChanged {
+                previewController.currentPreviewItemIndex = currentPreviewItemIndex
+                appliedSelectedItemID = selectedItem.id
             }
             return
         }
@@ -131,6 +146,7 @@ private final class MediaViewerAnchorViewController: UIViewController {
 
     private func dismissPreviewControllerIfNeeded() {
         guard let previewController, !previewController.isBeingDismissed else { return }
+        previewController.onDismiss = nil
         previewController.dismiss(animated: true) { [weak self, weak previewController] in
             guard let self else { return }
             if self.previewController === previewController {
