@@ -3,23 +3,23 @@ public import UIKit
 
 open class PreviewController: UIViewController {
     private let presenter = Presenter()
-    
+
     public var previewPages: [PreviewPage] = [] {
         didSet {
             refreshCurrentPreviewItem()
         }
     }
     public weak var delegate: (any PreviewControllerDelegate)? = nil
-    
+
     let internalNavigationController = NavigationController()
-    
+
     private let navigationBarOverlayView: NavigationBarOverlayView = {
         let view = NavigationBarOverlayView()
         view.backgroundColor = .clear
         view.translatesAutoresizingMaskIntoConstraints = false
         return view
     }()
-    
+
     private let bottomAttachmentModel = BottomAttachmentModel()
     private lazy var rootHostingController: UIHostingController<PreviewRootView> = {
         let hostingController = UIHostingController(
@@ -31,57 +31,75 @@ open class PreviewController: UIViewController {
         hostingController.view.backgroundColor = .clear
         return hostingController
     }()
-    
+
     var wasBarHidden: Bool = false
-    
+
     let pageViewController = PageViewController(
         transitionStyle: .scroll,
         navigationOrientation: .horizontal,
         options: [.interPageSpacing : UIStackView.spacingUseSystem]
     )
-    
-    public var currentPreviewItemIndex: Int = 0
-    
+
+    public var currentPreviewItemIndex: Int = 0 {
+        didSet {
+            guard isViewLoaded,
+                  (pageViewController.viewControllers?.first as? PreviewItemViewController)?.index != currentPreviewItemIndex else {
+                return
+            }
+            refreshCurrentPreviewItem()
+        }
+    }
+
     public var currentPreviewItem: PreviewPage? {
         guard previewPages.indices.contains(currentPreviewItemIndex) else { return nil }
         return previewPages[currentPreviewItemIndex]
     }
-    
+
     public func refreshCurrentPreviewItem() {
-        guard previewPages.indices.contains(currentPreviewItemIndex) else {
+        guard isViewLoaded else { return }
+        guard !previewPages.isEmpty else {
+            pageViewController.setViewControllers(
+                [UIViewController()],
+                direction: .forward,
+                animated: false
+            )
             updatePageAttachment()
             return
         }
-        let page = previewPages[currentPreviewItemIndex]
+        let clampedIndex = min(max(currentPreviewItemIndex, 0), previewPages.count - 1)
+        let page = previewPages[clampedIndex]
         let vc = PreviewItemViewController(
             page,
-            index: currentPreviewItemIndex
+            index: clampedIndex
         )
         pageViewController.setViewControllers(
             [vc],
             direction: .forward,
             animated: false
         )
+        if currentPreviewItemIndex != clampedIndex {
+            currentPreviewItemIndex = clampedIndex
+        }
         updatePageAttachment()
     }
-    
+
     public init() {
         super.init(nibName: nil, bundle: nil)
         transitioningDelegate = presenter
         modalPresentationStyle = .custom
     }
-    
+
     public required init?(coder: NSCoder) { fatalError() }
-    
+
     open override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        
+
         embed(rootHostingController)
         bottomAttachmentModel.dismissAction = DismissMediaViewerAction { [weak self] in
             self?.dismissActionTriggered()
         }
-        
+
         view.addSubview(navigationBarOverlayView)
         NSLayoutConstraint.activate([
             navigationBarOverlayView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -89,7 +107,7 @@ open class PreviewController: UIViewController {
             navigationBarOverlayView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             view.trailingAnchor.constraint(equalTo: navigationBarOverlayView.trailingAnchor),
         ])
-        
+
         addChild(internalNavigationController)
         navigationBarOverlayView.addSubview(internalNavigationController.view)
         internalNavigationController.view.translatesAutoresizingMaskIntoConstraints = false
@@ -103,33 +121,33 @@ open class PreviewController: UIViewController {
         navigationBarOverlayView.navigationControllerView = internalNavigationController.view
         navigationBarOverlayView.barBackgroundView = internalNavigationController.barBackgroundView
         internalNavigationController.uiDelegate = self
-        
+
         refreshCurrentPreviewItem()
         pageViewController.delegate = self
         pageViewController.dataSource = self
-        
+
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(onTap))
         pageViewController.view.addGestureRecognizer(tapGesture)
-        
+
         let panGesture = UIPanGestureRecognizer()
         panGesture.delegate = self
         panGesture.addTarget(self, action: #selector(onPan))
         view.addGestureRecognizer(panGesture)
-        
+
         let longPressGesture = UILongPressGestureRecognizer()
         longPressGesture.addTarget(self, action: #selector(onLongPress))
         pageViewController.view.addGestureRecognizer(longPressGesture)
     }
-    
+
     open override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
     }
-    
+
     open override var canBecomeFirstResponder: Bool {
         true
     }
-    
+
     open override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         var handled = false
         for press in presses {
@@ -152,16 +170,16 @@ open class PreviewController: UIViewController {
             super.pressesBegan(presses, with: event)
         }
     }
-    
+
     private func moveToPage(at index: Int, direction: UIPageViewController.NavigationDirection) {
         guard previewPages.indices.contains(index) else { return }
-        currentPreviewItemIndex = index
         let page = previewPages[index]
         let vc = PreviewItemViewController(page, index: index)
         pageViewController.setViewControllers([vc], direction: direction, animated: true)
+        currentPreviewItemIndex = index
         updatePageAttachment()
     }
-    
+
     public func setItemAttachment<Content: View>(
         animated: Bool = true,
         @ViewBuilder content: () -> Content
@@ -171,66 +189,94 @@ open class PreviewController: UIViewController {
             animated: animated && isViewLoaded && view.window != nil
         )
     }
-    
+
     public func clearItemAttachment(animated: Bool = true) {
         bottomAttachmentModel.setItemAttachment(
             nil,
             animated: animated && isViewLoaded && view.window != nil
         )
     }
-    
+
     private func updatePageAttachment() {
         bottomAttachmentModel.setAttachment(currentPreviewItem?.attachment)
     }
-    
+
     private func setBottomAttachmentHidden(_ hidden: Bool, animated: Bool) {
         bottomAttachmentModel.setHidden(hidden, animated: animated)
     }
-    
+
     @objc private func onTap(_ gesture: UITapGestureRecognizer) {
         setChromeHidden(!internalNavigationController.isNavigationBarHidden, animated: true)
     }
-    
+
     private func setChromeHidden(_ hidden: Bool, animated: Bool) {
         internalNavigationController.setNavigationBarHidden(hidden, animated: animated)
         setBottomAttachmentHidden(hidden, animated: animated)
     }
-    
+
     @objc private func onPan(_ gesture: UIPanGestureRecognizer) {
         let translation = gesture.translation(in: view)
         switch gesture.state {
         case .began:
+            guard presentedViewController == nil,
+                  !isBeingDismissed,
+                  presentingViewController != nil,
+                  presenter.interactiveTransition == nil else {
+                return
+            }
             presenter.interactiveTransition = InteractiveTransition()
             wasBarHidden = internalNavigationController.isNavigationBarHidden
             setChromeHidden(true, animated: true)
             dismiss(animated: true)
         case .changed:
+            guard let interactiveTransition = presenter.interactiveTransition else { return }
             let height = view.bounds.height
             guard height > 0 else { return }
             let percentComplete = translation.y / height
-            presenter.interactiveTransition?.reversed = percentComplete < 0
-            presenter.interactiveTransition?.update(abs(percentComplete))
+            interactiveTransition.reversed = percentComplete < 0
+            interactiveTransition.update(abs(percentComplete))
         case .ended:
+            guard let interactiveTransition = presenter.interactiveTransition else { return }
             if abs(translation.y) > 60 {
-                presenter.interactiveTransition?.finish()
-                presenter.interactiveTransition = nil
+                interactiveTransition.finish { [weak self] in
+                    if self?.presenter.interactiveTransition === interactiveTransition {
+                        self?.presenter.interactiveTransition = nil
+                    }
+                }
             } else {
-                presenter.interactiveTransition?.cancel()
-                presenter.interactiveTransition = nil
+                interactiveTransition.cancel { [weak self] in
+                    if self?.presenter.interactiveTransition === interactiveTransition {
+                        self?.presenter.interactiveTransition = nil
+                    }
+                }
                 setChromeHidden(wasBarHidden, animated: true)
             }
         case .cancelled, .failed:
-            presenter.interactiveTransition?.cancel()
-            presenter.interactiveTransition = nil
+            guard let interactiveTransition = presenter.interactiveTransition else { return }
+            interactiveTransition.cancel { [weak self] in
+                if self?.presenter.interactiveTransition === interactiveTransition {
+                    self?.presenter.interactiveTransition = nil
+                }
+            }
             setChromeHidden(wasBarHidden, animated: true)
         default:
             break
         }
     }
-    
+
     @objc private func onLongPress(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began else { return }
         presentActivityActionTriggered()
+    }
+
+    private var isCurrentItemZoomed: Bool {
+        guard let itemVC = pageViewController.viewControllers?.first as? PreviewItemViewController else {
+            return false
+        }
+        return itemVC.children.contains { child in
+            guard let scrollView = child.view as? UIScrollView else { return false }
+            return scrollView.zoomScale > scrollView.minimumZoomScale + 0.01
+        }
     }
 }
 
@@ -240,6 +286,13 @@ extension PreviewController: UIGestureRecognizerDelegate {
     ) -> Bool {
         guard let panGesture = gestureRecognizer as? UIPanGestureRecognizer else {
             return true
+        }
+        guard presentedViewController == nil,
+              !isBeingDismissed,
+              presentingViewController != nil,
+              presenter.interactiveTransition == nil,
+              !isCurrentItemZoomed else {
+            return false
         }
         let velocity = panGesture.velocity(in: panGesture.view)
         return abs(velocity.y) > abs(velocity.x)
@@ -251,18 +304,22 @@ extension PreviewController: UIPageViewControllerDataSource {
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        let previewItemViewController = viewController as! PreviewItemViewController
+        guard let previewItemViewController = viewController as? PreviewItemViewController else {
+            return nil
+        }
         let beforeIndex = previewItemViewController.index - 1
         guard previewPages.indices.contains(beforeIndex) else { return nil }
         let page = previewPages[beforeIndex]
         return PreviewItemViewController(page, index: beforeIndex)
     }
-    
+
     public func pageViewController(
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
-        let previewItemViewController = viewController as! PreviewItemViewController
+        guard let previewItemViewController = viewController as? PreviewItemViewController else {
+            return nil
+        }
         let afterIndex = previewItemViewController.index + 1
         guard previewPages.indices.contains(afterIndex) else { return nil }
         let page = previewPages[afterIndex]
@@ -272,6 +329,7 @@ extension PreviewController: UIPageViewControllerDataSource {
 
 extension PreviewController: UIPageViewControllerDelegate {
     public func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+        guard completed else { return }
         let currentViewController = pageViewController.viewControllers?.first as? PreviewItemViewController
         if let currentViewController {
             currentPreviewItemIndex = currentViewController.index
@@ -285,7 +343,7 @@ extension PreviewController: NavigationBarUIDelegate {
         setChromeHidden(true, animated: true)
         dismiss(animated: true)
     }
-    
+
     func presentActivityActionTriggered() {
         guard previewPages.indices.contains(currentPreviewItemIndex) else { return }
         let page = previewPages[currentPreviewItemIndex]
@@ -305,7 +363,7 @@ extension PreviewController {
         guard let currentPreviewItem else { return nil }
         return delegate?.previewController(self, transitionViewFor: currentPreviewItem)
     }
-    
+
     internal var topView: UIView? {
         rootHostingController.view
     }
@@ -314,7 +372,7 @@ extension PreviewController {
 private final class NavigationBarOverlayView: UIView {
     weak var navigationControllerView: UIView?
     weak var barBackgroundView: UIView?
-    
+
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hitView = super.hitTest(point, with: event) else {
             return nil
