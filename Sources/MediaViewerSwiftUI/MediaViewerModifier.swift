@@ -81,9 +81,8 @@ private final class MediaViewerAnchorViewController: UIViewController {
         let currentPreviewItemIndex = items.firstIndex(where: { $0 === selectedItem }) ?? 0
 
         if let previewController {
-            previewController.previewPages = items
             previewController.currentPreviewItemIndex = currentPreviewItemIndex
-            previewController.refreshCurrentPreviewItem()
+            previewController.previewPages = items
             return
         }
 
@@ -94,9 +93,8 @@ private final class MediaViewerAnchorViewController: UIViewController {
             self?.previewController = nil
             self?.onDismiss?()
         }
-        previewController.previewPages = items
         previewController.currentPreviewItemIndex = currentPreviewItemIndex
-        previewController.refreshCurrentPreviewItem()
+        previewController.previewPages = items
         self.previewController = previewController
 
         present(previewController, animated: true)

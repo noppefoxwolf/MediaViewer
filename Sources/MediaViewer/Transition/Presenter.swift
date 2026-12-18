@@ -2,7 +2,6 @@ import UIKit
 
 final class Presenter: NSObject, UIViewControllerTransitioningDelegate {
     var interactiveTransition: InteractiveTransition? = nil
-    var reversedDismiss: Bool = false
     
     func presentationController(
         forPresented presented: UIViewController,
@@ -26,7 +25,7 @@ final class Presenter: NSObject, UIViewControllerTransitioningDelegate {
     func animationController(
         forDismissed dismissed: UIViewController
     ) -> (any UIViewControllerAnimatedTransitioning)? {
-        reversedDismiss ? ReversedDismissAnimator() : DismissAnimator()
+        DismissAnimator()
     }
     
     func interactionControllerForDismissal(

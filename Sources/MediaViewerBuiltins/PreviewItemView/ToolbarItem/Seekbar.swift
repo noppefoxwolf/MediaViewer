@@ -27,12 +27,6 @@ public struct SeekbarView: UIViewRepresentable {
     }
 }
 
-extension UIBarButtonItem {
-    public static func seekbar(_ player: AVPlayer) -> UIBarButtonItem {
-        UIBarButtonItem(customView: Seekbar(player))
-    }
-}
-
 import Combine
 
 public final class Seekbar: UIControl {
@@ -73,11 +67,9 @@ public final class Seekbar: UIControl {
         }, for: .primaryActionTriggered)
         
         slider.tintColor = .white
-        #if swift(>=6.2)
         if #available(iOS 26.0, visionOS 26.0, *) {
             slider.sliderStyle = .thumbless
         }
-        #endif
 
         slider.addAction(UIAction { [unowned self] _ in
             sliderControlValue.send(slider.value)

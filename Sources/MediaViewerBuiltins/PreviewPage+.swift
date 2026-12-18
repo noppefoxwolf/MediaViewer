@@ -14,9 +14,6 @@ extension PreviewPage {
             viewControllerProvider: {
                 ImagePreviewItemViewController(image: image)
             },
-            thumbnailViewControllerProvider: {
-                ThumbnailViewController(unfolding: { image })
-            },
             activityProvider: {
                 let configuration = UIActivityItemsConfiguration(objects: [image])
                 configuration.previewProvider = { (_, _, _) in

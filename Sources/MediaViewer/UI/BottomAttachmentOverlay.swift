@@ -29,7 +29,7 @@ public extension EnvironmentValues {
 @Observable
 @MainActor
 internal final class BottomAttachmentModel {
-    var attachmentID: AnySendableHashable? = nil
+    var attachmentID: String? = nil
     var attachmentView: AnyView? = nil
     var itemAttachmentView: AnyView? = nil
     var isHidden: Bool = false

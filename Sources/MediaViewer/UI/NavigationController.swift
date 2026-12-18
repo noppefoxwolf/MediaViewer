@@ -31,7 +31,6 @@ final class NavigationController: UINavigationController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        super.setToolbarHidden(true, animated: false)
         
         let navigationBarAppearance = UINavigationBarAppearance()
         navigationBarAppearance.configureWithTransparentBackground()
@@ -57,7 +56,7 @@ private final class BarViewController: UIViewController {
             }
         )
         
-        if #unavailable(iOS 19) {
+        if #unavailable(iOS 26.0, visionOS 26.0) {
             navigationItem.leftBarButtonItem?.setBackgroundImage(.makeBarBackground(), for: .normal, barMetrics: .default)
         }
         
@@ -68,7 +67,7 @@ private final class BarViewController: UIViewController {
             }
         )
         
-        if #unavailable(iOS 19) {
+        if #unavailable(iOS 26.0, visionOS 26.0) {
             navigationItem.rightBarButtonItem?.setBackgroundImage(.makeBarBackground(), for: .normal, barMetrics: .default)
         }
     }

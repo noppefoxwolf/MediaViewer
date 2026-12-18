@@ -1,5 +1,4 @@
 import UIKit
-import os.log
 
 final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransitioning {
     private weak var transitionContext: UIViewControllerContextTransitioning?
@@ -40,10 +39,6 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
         }
     }
     
-    func pause() {
-        transitionContext?.pauseInteractiveTransition()
-    }
-
     func update(_ percentComplete: CGFloat) {
         guard let transitionContext = transitionContext else { return }
         

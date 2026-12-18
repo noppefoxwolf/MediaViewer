@@ -1,13 +1,7 @@
 public import SwiftUI
 public import UIKit
-import os
 
 open class PreviewController: UIViewController {
-    let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "MediaViewer",
-        category: #file
-    )
-    
     private let presenter = Presenter()
     
     public var previewPages: [PreviewPage] = [] {
@@ -214,16 +208,7 @@ open class PreviewController: UIViewController {
             let height = view.bounds.height
             guard height > 0 else { return }
             let percentComplete = translation.y / height
-            if percentComplete < 0 {
-                if !presenter.reversedDismiss {
-                    presenter.reversedDismiss.toggle()
-                }
-            } else {
-                if presenter.reversedDismiss {
-                    presenter.reversedDismiss.toggle()
-                }
-            }
-            presenter.interactiveTransition?.reversed = presenter.reversedDismiss
+            presenter.interactiveTransition?.reversed = percentComplete < 0
             presenter.interactiveTransition?.update(abs(percentComplete))
         case .ended:
             if abs(translation.y) > 60 {
