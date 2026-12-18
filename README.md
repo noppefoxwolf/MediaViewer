@@ -12,7 +12,7 @@ A modern, lightweight media viewer for iOS and visionOS with built-in support fo
 - **Async Loading** - Display thumbnails immediately while full content loads asynchronously
 - **Bottom Attachments** - Attach captions or custom views with automatic gradient backdrop, shareable across page groups by `id`
 - **SwiftUI Support** - Present with `.mediaViewer(item:items:)` and build attachments directly from SwiftUI views
-- **Keyboard Navigation** - Left/right arrow key paging support
+- **Keyboard Navigation** - Left/right arrow key paging and Escape-to-dismiss support
 - **Swift 6 Ready** - Full strict concurrency support
 
 ## Modules
@@ -21,7 +21,7 @@ A modern, lightweight media viewer for iOS and visionOS with built-in support fo
 | --- | --- |
 | `MediaViewer` | Core viewer (`PreviewController`, `PreviewPage`, `PreviewAttachment`, transitions) |
 | `MediaViewerBuiltins` | Built-in image/video viewers, `Seekbar`, and `PreviewPage` convenience initializers |
-| `MediaViewerSwiftUI` | SwiftUI `.mediaViewer(item:items:)` modifier and SwiftUI `PreviewAttachment` initializer |
+| `MediaViewerSwiftUI` | SwiftUI `.mediaViewer(item:items:)` presentation modifier |
 
 ## Installation
 
@@ -29,7 +29,7 @@ A modern, lightweight media viewer for iOS and visionOS with built-in support fo
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/noppefoxwolf/MediaViewer", from: "0.2.0")
+    .package(url: "https://github.com/noppefoxwolf/MediaViewer", from: "0.3.0")
 ],
 targets: [
     .target(
@@ -37,7 +37,7 @@ targets: [
         dependencies: [
             "MediaViewer",
             "MediaViewerBuiltins", // Optional: image & video convenience initializers
-            "MediaViewerSwiftUI",  // Optional: SwiftUI modifier & attachment helper
+            "MediaViewerSwiftUI",  // Optional: SwiftUI .mediaViewer(item:items:) modifier
         ]
     )
 ]
@@ -91,12 +91,11 @@ struct ContentView: View {
 ## Attachments
 
 Use `PreviewAttachment` to display captions or custom UI at the bottom of the viewer.
-Pages sharing the same attachment `id` reuse the same view controller instance without remounting when swiping between them. For video items, the built-in seekbar stacks automatically below the attachment.
+Pages sharing the same attachment `id` reuse the same attachment view without remounting when swiping between them. For video items, the built-in seekbar stacks automatically below the attachment.
 
 ```swift
 import MediaViewer
 import MediaViewerBuiltins
-import MediaViewerSwiftUI
 import SwiftUI
 
 let sharedAttachment = PreviewAttachment(id: "post-1") {
@@ -115,15 +114,9 @@ let pages = [
 ]
 ```
 
-For UIKit-only attachments, pass a `UIViewController` provider:
+Attachment views can dismiss the viewer using `@Environment(\.dismissMediaViewer)`.
 
-```swift
-let attachment = PreviewAttachment(id: "post-1") {
-    CaptionViewController(text: "Caption text")
-}
-```
-
-Custom item view controllers can also provide item-specific bottom controls (like `Seekbar`) via `mediaPreviewController?.setItemAttachmentViews(_:animated:)`.
+Custom item view controllers can also provide item-specific bottom controls (like `SeekbarView`) via `mediaPreviewController?.setItemAttachment(animated:content:)` and remove them with `clearItemAttachment(animated:)`.
 
 ## API Reference
 
@@ -165,7 +158,8 @@ Displays `PreviewPage` items with paging, bar hiding on tap, interactive dismiss
 - `currentPreviewItemIndex: Int` - Currently visible page index
 - `currentPreviewItem: PreviewPage?` - Currently visible page
 - `delegate: (any PreviewControllerDelegate)?` - Delegate for morphing transitions
-- `setItemAttachmentViews(_ views: [UIView], animated: Bool = true)` - Updates item-specific bottom controls (such as a video seekbar)
+- `setItemAttachment(animated: Bool = true, @ViewBuilder content: () -> Content)` - Sets item-specific bottom controls (such as a video seekbar)
+- `clearItemAttachment(animated: Bool = true)` - Clears item-specific bottom controls
 
 ### `PreviewControllerDelegate`
 
@@ -183,7 +177,7 @@ extension YourViewController: PreviewControllerDelegate {
 ## Requirements
 
 - iOS 17.0+ / visionOS 2.0+
-- Swift 6.3+
+- Swift 6.4+
 
 ## Development
 
