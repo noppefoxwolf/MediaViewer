@@ -47,11 +47,15 @@ open class PreviewController: UIViewController {
         options: [.interPageSpacing: 20]
     )
 
+    var currentPreviewItemViewController: PreviewItemViewController? {
+        pageViewController.viewControllers?.first as? PreviewItemViewController
+    }
+
     public var currentPreviewItemIndex: Int = 0 {
         didSet {
             guard isViewLoaded,
                   !previewPages.isEmpty,
-                  (pageViewController.viewControllers?.first as? PreviewItemViewController)?.index != currentPreviewItemIndex else {
+                  currentPreviewItemViewController?.index != currentPreviewItemIndex else {
                 return
             }
             refreshCurrentPreviewItem()
@@ -93,6 +97,7 @@ open class PreviewController: UIViewController {
 
     public init() {
         super.init(nibName: nil, bundle: nil)
+        presenter.previewController = self
         transitioningDelegate = presenter
         modalPresentationStyle = .custom
     }

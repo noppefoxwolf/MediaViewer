@@ -45,12 +45,12 @@ struct PreviewControllerTests {
         controller.loadViewIfNeeded()
 
         #expect(controller.currentPreviewItem === secondPage)
-        #expect((controller.pageViewController.viewControllers?.first as? PreviewItemViewController)?.index == 1)
+        #expect(controller.currentPreviewItemViewController?.index == 1)
 
         controller.previewPages = [firstPage]
         #expect(controller.currentPreviewItemIndex == 0)
         #expect(controller.currentPreviewItem === firstPage)
-        #expect((controller.pageViewController.viewControllers?.first as? PreviewItemViewController)?.index == 0)
+        #expect(controller.currentPreviewItemViewController?.index == 0)
 
         controller.currentPreviewItemIndex = 2
         controller.previewPages = []
@@ -166,7 +166,7 @@ struct PreviewControllerTests {
         hostVC.present(controller, animated: false)
         controller.loadViewIfNeeded()
 
-        let itemVC = try #require(controller.pageViewController.viewControllers?.first as? PreviewItemViewController)
+        let itemVC = try #require(controller.currentPreviewItemViewController)
         itemVC.loadViewIfNeeded()
         for _ in 0..<20 where nestedScrollView.superview == nil {
             await Task.yield()
@@ -206,7 +206,7 @@ struct PreviewControllerTests {
 
     @Test
     func interactiveTransitionWithoutContextInvokesCompletionCleanly() {
-        let transition = InteractiveTransition()
+        let transition = InteractiveTransition(previewController: nil)
         transition.update(0.5)
 
         var cancelCalled = false

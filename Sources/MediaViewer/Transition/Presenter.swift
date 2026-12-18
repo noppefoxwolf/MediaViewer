@@ -1,6 +1,7 @@
 import UIKit
 
 final class Presenter: NSObject, UIViewControllerTransitioningDelegate {
+    weak var previewController: PreviewController?
     var interactiveTransition: InteractiveTransition? = nil
     
     func presentationController(
@@ -10,7 +11,8 @@ final class Presenter: NSObject, UIViewControllerTransitioningDelegate {
     ) -> UIPresentationController? {
         PresentationController(
             presentedViewController: presented,
-            presenting: presenting
+            presenting: presenting,
+            previewController: previewController
         )
     }
     
@@ -19,13 +21,13 @@ final class Presenter: NSObject, UIViewControllerTransitioningDelegate {
         presenting: UIViewController,
         source: UIViewController
     ) -> (any UIViewControllerAnimatedTransitioning)? {
-        PresentAnimator()
+        PresentAnimator(previewController: previewController)
     }
     
     func animationController(
         forDismissed dismissed: UIViewController
     ) -> (any UIViewControllerAnimatedTransitioning)? {
-        DismissAnimator()
+        DismissAnimator(previewController: previewController)
     }
     
     func interactionControllerForDismissal(

@@ -1,6 +1,13 @@
 import UIKit
 
 final class PresentAnimator: Animator {
+    private weak var previewController: PreviewController?
+
+    init(previewController: PreviewController?) {
+        self.previewController = previewController
+        super.init()
+    }
+
     override func interruptibleAnimator(
         using transitionContext: any UIViewControllerContextTransitioning
     ) -> any UIViewImplicitlyAnimating {
@@ -9,7 +16,7 @@ final class PresentAnimator: Animator {
             duration: duration,
             dampingRatio: 0.82
         )
-        guard let previewController = transitionContext.viewController(forKey: .to) as? PreviewController else {
+        guard let previewController else {
             animator.addCompletion { _ in
                 MainActor.assumeIsolated {
                     transitionContext.completeTransition(false)
