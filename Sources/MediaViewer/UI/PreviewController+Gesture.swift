@@ -1,3 +1,4 @@
+import MediaViewerCore
 public import UIKit
 
 extension PreviewController {
@@ -21,19 +22,24 @@ extension PreviewController {
             setChromeHidden(true, animated: true)
             dismiss(animated: true)
         case .changed:
-            guard let interactiveTransition = presenter.interactiveTransition else { return }
-            let height = view.bounds.height
-            guard height > 0 else { return }
-            let percentComplete = translation.y / height
-            interactiveTransition.reversed = percentComplete < 0
-            interactiveTransition.update(abs(percentComplete))
+            guard let interactiveTransition = presenter.interactiveTransition,
+                  let progress = DismissPanMath.progress(
+                    translationY: Double(translation.y),
+                    containerHeight: Double(view.bounds.height)
+                  ) else {
+                return
+            }
+            interactiveTransition.reversed = progress.reversed
+            interactiveTransition.update(CGFloat(progress.percentComplete))
         case .ended:
             guard let interactiveTransition = presenter.interactiveTransition else { return }
             let velocity = gesture.velocity(in: view)
-            let projectedTranslationY = translation.y + velocity.y * 0.15
-            let sameDirection = (translation.y == 0) || ((projectedTranslationY > 0) == (translation.y > 0))
-            if sameDirection && abs(projectedTranslationY) > 60 {
-                interactiveTransition.reversed = projectedTranslationY < 0
+            let decision = DismissPanMath.decision(
+                translationY: Double(translation.y),
+                velocityY: Double(velocity.y)
+            )
+            if decision.shouldFinish {
+                interactiveTransition.reversed = decision.reversed
                 interactiveTransition.finish { [weak self] in
                     self?.clearInteractiveTransition(interactiveTransition)
                 }

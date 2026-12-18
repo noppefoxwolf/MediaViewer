@@ -1,0 +1,17 @@
+name: Linux Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.4-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Swift tests
+        run: swift test

@@ -1,19 +1,13 @@
 import CoreMedia
+import MediaViewerCore
 import UIKit
 
 internal enum SeekbarTimeFormatter: Sendable {
     static func string(for time: CMTime?) -> String {
-        guard let time, time.isNumeric, time.seconds.isFinite, time.seconds >= 0 else {
-            return "--:--"
+        guard let time, time.isNumeric else {
+            return MediaTimeFormatter.string(forSeconds: nil)
         }
-        let totalSeconds = Int(time.seconds)
-        let hours = totalSeconds / 3600
-        let minutes = (totalSeconds % 3600) / 60
-        let seconds = totalSeconds % 60
-        if hours > 0 {
-            return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
-        }
-        return String(format: "%02d:%02d", minutes, seconds)
+        return MediaTimeFormatter.string(forSeconds: time.seconds)
     }
 }
 

@@ -1,8 +1,9 @@
+import MediaViewerCore
 public import UIKit
 
 extension PreviewController {
     func moveToPage(at index: Int, direction: UIPageViewController.NavigationDirection) {
-        guard previewPages.indices.contains(index) else { return }
+        guard PageIndexMath.isValidIndex(index, count: previewPages.count) else { return }
         let page = previewPages[index]
         let vc = PreviewItemViewController(page, index: index)
         let shouldAnimate = !isKeyboardPaging
@@ -27,11 +28,10 @@ extension PreviewController: UIPageViewControllerDataSource {
         _ pageViewController: UIPageViewController,
         viewControllerBefore viewController: UIViewController
     ) -> UIViewController? {
-        guard let previewItemViewController = viewController as? PreviewItemViewController else {
+        guard let previewItemViewController = viewController as? PreviewItemViewController,
+              let beforeIndex = PageIndexMath.beforeIndex(from: previewItemViewController.index, count: previewPages.count) else {
             return nil
         }
-        let beforeIndex = previewItemViewController.index - 1
-        guard previewPages.indices.contains(beforeIndex) else { return nil }
         let page = previewPages[beforeIndex]
         return PreviewItemViewController(page, index: beforeIndex)
     }
@@ -40,11 +40,10 @@ extension PreviewController: UIPageViewControllerDataSource {
         _ pageViewController: UIPageViewController,
         viewControllerAfter viewController: UIViewController
     ) -> UIViewController? {
-        guard let previewItemViewController = viewController as? PreviewItemViewController else {
+        guard let previewItemViewController = viewController as? PreviewItemViewController,
+              let afterIndex = PageIndexMath.afterIndex(from: previewItemViewController.index, count: previewPages.count) else {
             return nil
         }
-        let afterIndex = previewItemViewController.index + 1
-        guard previewPages.indices.contains(afterIndex) else { return nil }
         let page = previewPages[afterIndex]
         return PreviewItemViewController(page, index: afterIndex)
     }
