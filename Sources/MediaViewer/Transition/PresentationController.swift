@@ -3,22 +3,28 @@ import UIKit
 final class PresentationController: UIPresentationController {
     override func presentationTransitionWillBegin() {
         containerView?.backgroundColor = .clear
-        containerView?.addSubview(presentedView!)
-        let previewController = presentedViewController as! PreviewController
-        
+        guard let presentedView,
+              let previewController = presentedViewController as? PreviewController else {
+            return
+        }
+        containerView?.addSubview(presentedView)
+
         previewController
             .topView?
             .alpha = 0
-        
+
         let fromTransition: CGAffineTransform
         let fromScale: Double
         let transitionView = previewController.currentTransitionView
-        if let containerView, let transitionView {
+        if let containerView,
+           let transitionView,
+           containerView.bounds.width > 0,
+           transitionView.bounds.width > 0 {
             let point = transitionView
                 .convert(transitionView.bounds, to: containerView)
                 .applying(.init(
-                    translationX: -containerView.center.x,
-                    y: -containerView.center.y
+                    translationX: -containerView.bounds.midX,
+                    y: -containerView.bounds.midY
                 ))
             fromTransition = CGAffineTransform(translationX: point.midX, y: point.midY)
             fromScale = transitionView.bounds.width / containerView.bounds.width
@@ -33,7 +39,7 @@ final class PresentationController: UIPresentationController {
                 fromTransition.scaledBy(x: fromScale, y: fromScale)
             )
     }
-    
+
     override func dismissalTransitionDidEnd(_ completed: Bool) {
         if completed {
             presentedView?.removeFromSuperview()
