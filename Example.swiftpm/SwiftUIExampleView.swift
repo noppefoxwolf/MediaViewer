@@ -41,7 +41,9 @@ struct ExampleItemThumbnail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             preview
+                .frame(maxWidth: .infinity)
                 .frame(height: 80)
+                .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
             Text(item.title)
@@ -53,6 +55,7 @@ struct ExampleItemThumbnail: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder

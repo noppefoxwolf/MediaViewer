@@ -29,7 +29,7 @@ A modern, lightweight media viewer for iOS and visionOS with built-in support fo
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/noppefoxwolf/MediaViewer", from: "0.1.2")
+    .package(url: "https://github.com/noppefoxwolf/MediaViewer", from: "0.2.0")
 ],
 targets: [
     .target(

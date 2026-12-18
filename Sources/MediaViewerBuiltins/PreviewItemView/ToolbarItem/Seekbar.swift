@@ -46,9 +46,9 @@ public final class Seekbar: UIControl {
             onTapPlaybackButton()
         }, for: .primaryActionTriggered)
         
+        slider.tintColor = .white
         #if swift(>=6.2)
         if #available(iOS 26.0, visionOS 26.0, *) {
-            slider.tintColor = .white
             slider.sliderStyle = .thumbless
         }
         #endif
@@ -163,6 +163,7 @@ public final class Seekbar: UIControl {
 extension UIButton.Configuration {
     static func playback(paused: Bool = true) -> UIButton.Configuration {
         var configuration = UIButton.Configuration.plain()
+        configuration.baseForegroundColor = .white
         configuration.image = paused ? UIImage(systemName: "play.fill") : UIImage(systemName: "pause.fill")
         return configuration
     }

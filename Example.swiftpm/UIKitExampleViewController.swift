@@ -33,13 +33,13 @@ final class UIKitExampleViewController: UICollectionViewController {
             
             let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
                 widthDimension: .absolute(itemWidth),
-                heightDimension: .fractionalHeight(1.0)
+                heightDimension: .estimated(128)
             ))
             
             let group = NSCollectionLayoutGroup.horizontal(
                 layoutSize: NSCollectionLayoutSize(
                     widthDimension: .fractionalWidth(1.0),
-                    heightDimension: .estimated(104)
+                    heightDimension: .estimated(128)
                 ),
                 repeatingSubitem: item,
                 count: columns
