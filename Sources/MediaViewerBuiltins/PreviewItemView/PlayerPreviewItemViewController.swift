@@ -66,16 +66,16 @@ public final class PlayerPreviewItemViewController: UIViewController {
         super.viewDidAppear(animated)
         logger.debug("\(#function)")
         player.play()
-        mediaPreviewController?.setItemAttachmentViews([
-            Seekbar(player)
-        ])
+        mediaPreviewController?.setItemAttachment {
+            SeekbarView(player: player)
+        }
     }
     
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         logger.debug("\(#function)")
         player.pause()
-        mediaPreviewController?.setItemAttachmentViews([])
+        mediaPreviewController?.clearItemAttachment()
     }
 }
 

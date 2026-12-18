@@ -1,3 +1,4 @@
+public import SwiftUI
 public import UIKit
 import os
 
@@ -18,13 +19,6 @@ open class PreviewController: UIViewController {
     
     let internalNavigationController = NavigationController()
     
-    private let contentContainerView: UIView = {
-        let view = UIView()
-        view.backgroundColor = .clear
-        view.translatesAutoresizingMaskIntoConstraints = false
-        return view
-    }()
-    
     private let navigationBarOverlayView: NavigationBarOverlayView = {
         let view = NavigationBarOverlayView()
         view.backgroundColor = .clear
@@ -32,25 +26,17 @@ open class PreviewController: UIViewController {
         return view
     }()
     
-    private let bottomAttachmentGradientView: GradientView = {
-        let view = GradientView()
-        view.isUserInteractionEnabled = false
-        view.translatesAutoresizingMaskIntoConstraints = false
-        return view
+    private let bottomAttachmentModel = BottomAttachmentModel()
+    private lazy var rootHostingController: UIHostingController<PreviewRootView> = {
+        let hostingController = UIHostingController(
+            rootView: PreviewRootView(
+                pageViewController: pageViewController,
+                model: bottomAttachmentModel
+            )
+        )
+        hostingController.view.backgroundColor = .clear
+        return hostingController
     }()
-    
-    private let bottomAttachmentStackView: UIStackView = {
-        let stackView = UIStackView()
-        stackView.axis = .vertical
-        stackView.spacing = 8
-        stackView.alignment = .fill
-        stackView.translatesAutoresizingMaskIntoConstraints = false
-        return stackView
-    }()
-    
-    private var currentAttachmentID: AnySendableHashable? = nil
-    private var pageAttachmentViewController: UIViewController? = nil
-    private var itemAttachmentViews: [UIView] = []
     
     var wasBarHidden: Bool = false
     
@@ -97,24 +83,10 @@ open class PreviewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .clear
         
-        view.addSubview(contentContainerView)
-        NSLayoutConstraint.activate([
-            contentContainerView.topAnchor.constraint(equalTo: view.topAnchor),
-            view.bottomAnchor.constraint(equalTo: contentContainerView.bottomAnchor),
-            contentContainerView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: contentContainerView.trailingAnchor),
-        ])
-        
-        addChild(pageViewController)
-        contentContainerView.addSubview(pageViewController.view)
-        pageViewController.view.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            pageViewController.view.topAnchor.constraint(equalTo: contentContainerView.topAnchor),
-            contentContainerView.bottomAnchor.constraint(equalTo: pageViewController.view.bottomAnchor),
-            pageViewController.view.leadingAnchor.constraint(equalTo: contentContainerView.leadingAnchor),
-            contentContainerView.trailingAnchor.constraint(equalTo: pageViewController.view.trailingAnchor),
-        ])
-        pageViewController.didMove(toParent: self)
+        embed(rootHostingController)
+        bottomAttachmentModel.dismissAction = DismissMediaViewerAction { [weak self] in
+            self?.dismissActionTriggered()
+        }
         
         view.addSubview(navigationBarOverlayView)
         NSLayoutConstraint.activate([
@@ -138,29 +110,12 @@ open class PreviewController: UIViewController {
         navigationBarOverlayView.barBackgroundView = internalNavigationController.barBackgroundView
         internalNavigationController.uiDelegate = self
         
-        view.addSubview(bottomAttachmentGradientView)
-        view.addSubview(bottomAttachmentStackView)
-        NSLayoutConstraint.activate([
-            bottomAttachmentStackView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            view.safeAreaLayoutGuide.trailingAnchor.constraint(equalTo: bottomAttachmentStackView.trailingAnchor, constant: 16),
-            view.safeAreaLayoutGuide.bottomAnchor.constraint(equalTo: bottomAttachmentStackView.bottomAnchor, constant: 8),
-            bottomAttachmentGradientView.topAnchor.constraint(equalTo: bottomAttachmentStackView.topAnchor, constant: -32),
-            bottomAttachmentGradientView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            bottomAttachmentGradientView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bottomAttachmentGradientView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
-        
         refreshCurrentPreviewItem()
         pageViewController.delegate = self
         pageViewController.dataSource = self
-        pageViewController.onPageChanged = { [weak self] viewController in
-            guard let previewItemVC = viewController as? PreviewItemViewController else { return }
-            self?.currentPreviewItemIndex = previewItemVC.index
-            self?.updatePageAttachment()
-        }
         
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(onTap))
-        contentContainerView.addGestureRecognizer(tapGesture)
+        pageViewController.view.addGestureRecognizer(tapGesture)
         
         let panGesture = UIPanGestureRecognizer()
         panGesture.delegate = self
@@ -168,113 +123,74 @@ open class PreviewController: UIViewController {
         view.addGestureRecognizer(panGesture)
         
         let longPressGesture = UILongPressGestureRecognizer()
-        longPressGesture.delegate = self
         longPressGesture.addTarget(self, action: #selector(onLongPress))
-        view.addGestureRecognizer(longPressGesture)
+        pageViewController.view.addGestureRecognizer(longPressGesture)
     }
     
-    public func setItemAttachmentViews(_ views: [UIView], animated: Bool = true) {
-        let oldViews = itemAttachmentViews
-        itemAttachmentViews = views
-        
-        guard animated, isViewLoaded, view.window != nil else {
-            rebuildBottomAttachmentStackView()
-            return
-        }
-        
-        let removedViews = oldViews.filter { old in
-            !views.contains(where: { $0 === old })
-        }
-        let addedViews = views.filter { new in
-            !oldViews.contains(where: { $0 === new })
-        }
-        
-        for view in addedViews {
-            view.alpha = 0
-            view.isHidden = true
-            bottomAttachmentStackView.addArrangedSubview(view)
-        }
-        view.layoutIfNeeded()
-        
-        UIView.animate(withDuration: UINavigationController.hideShowBarDuration) { [weak self] in
-            for view in removedViews {
-                view.alpha = 0
-                view.isHidden = true
-            }
-            for view in addedViews {
-                view.alpha = 1
-                view.isHidden = false
-            }
-            self?.updateBottomAttachmentGradientVisibility()
-            self?.view.layoutIfNeeded()
-        } completion: { [weak self] _ in
-            for view in removedViews {
-                self?.bottomAttachmentStackView.removeArrangedSubview(view)
-                view.removeFromSuperview()
+    open override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        becomeFirstResponder()
+    }
+    
+    open override var canBecomeFirstResponder: Bool {
+        true
+    }
+    
+    open override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        var handled = false
+        for press in presses {
+            guard let key = press.key else { continue }
+            switch key.keyCode {
+            case .keyboardLeftArrow:
+                moveToPage(at: currentPreviewItemIndex - 1, direction: .reverse)
+                handled = true
+            case .keyboardRightArrow:
+                moveToPage(at: currentPreviewItemIndex + 1, direction: .forward)
+                handled = true
+            case .keyboardEscape:
+                dismissActionTriggered()
+                handled = true
+            default:
+                break
             }
         }
+        if !handled {
+            super.pressesBegan(presses, with: event)
+        }
+    }
+    
+    private func moveToPage(at index: Int, direction: UIPageViewController.NavigationDirection) {
+        guard previewPages.indices.contains(index) else { return }
+        currentPreviewItemIndex = index
+        let page = previewPages[index]
+        let vc = PreviewItemViewController(page, index: index)
+        pageViewController.setViewControllers([vc], direction: direction, animated: true)
+        updatePageAttachment()
+    }
+    
+    public func setItemAttachment<Content: View>(
+        animated: Bool = true,
+        @ViewBuilder content: () -> Content
+    ) {
+        bottomAttachmentModel.setItemAttachment(
+            AnyView(content()),
+            animated: animated && isViewLoaded && view.window != nil
+        )
+    }
+    
+    public func clearItemAttachment(animated: Bool = true) {
+        bottomAttachmentModel.setItemAttachment(
+            nil,
+            animated: animated && isViewLoaded && view.window != nil
+        )
     }
     
     private func updatePageAttachment() {
-        let nextAttachment = currentPreviewItem?.attachment
-        if currentAttachmentID == nextAttachment?.id {
-            return
-        }
-        
-        if let existing = pageAttachmentViewController {
-            bottomAttachmentStackView.removeArrangedSubview(existing.view)
-            existing.digup()
-            pageAttachmentViewController = nil
-        }
-        currentAttachmentID = nextAttachment?.id
-        
-        if let nextAttachmentVC = nextAttachment?.makeViewController() {
-            addChild(nextAttachmentVC)
-            nextAttachmentVC.view.translatesAutoresizingMaskIntoConstraints = false
-            pageAttachmentViewController = nextAttachmentVC
-            rebuildBottomAttachmentStackView()
-            nextAttachmentVC.didMove(toParent: self)
-        } else {
-            rebuildBottomAttachmentStackView()
-        }
-    }
-    
-    private func rebuildBottomAttachmentStackView() {
-        for subview in bottomAttachmentStackView.arrangedSubviews {
-            bottomAttachmentStackView.removeArrangedSubview(subview)
-            subview.removeFromSuperview()
-        }
-        if let pageAttachmentView = pageAttachmentViewController?.view {
-            bottomAttachmentStackView.addArrangedSubview(pageAttachmentView)
-        }
-        for view in itemAttachmentViews {
-            bottomAttachmentStackView.addArrangedSubview(view)
-        }
-        updateBottomAttachmentGradientVisibility()
-    }
-    
-    private var hasVisibleBottomAttachments: Bool {
-        pageAttachmentViewController != nil || !itemAttachmentViews.isEmpty
-    }
-    
-    private func updateBottomAttachmentGradientVisibility() {
-        let shouldShow = hasVisibleBottomAttachments && !internalNavigationController.isNavigationBarHidden
-        bottomAttachmentGradientView.alpha = shouldShow ? 1 : 0
+        bottomAttachmentModel.setAttachment(currentPreviewItem?.attachment)
     }
     
     private func setBottomAttachmentHidden(_ hidden: Bool, animated: Bool) {
-        let toAlpha: CGFloat = hidden ? 0 : 1
-        let gradientAlpha: CGFloat = (!hidden && hasVisibleBottomAttachments) ? 1 : 0
-        
-        if animated {
-            UIView.animate(withDuration: UINavigationController.hideShowBarDuration) { [weak self] in
-                self?.bottomAttachmentStackView.alpha = toAlpha
-                self?.bottomAttachmentGradientView.alpha = gradientAlpha
-            }
-        } else {
-            bottomAttachmentStackView.alpha = toAlpha
-            bottomAttachmentGradientView.alpha = gradientAlpha
-        }
+        bottomAttachmentModel.setHidden(hidden, animated: animated)
     }
     
     @objc private func onTap(_ gesture: UITapGestureRecognizer) {
@@ -287,7 +203,7 @@ open class PreviewController: UIViewController {
     }
     
     @objc private func onPan(_ gesture: UIPanGestureRecognizer) {
-        let translation = gesture.translation(in: gesture.view)
+        let translation = gesture.translation(in: view)
         switch gesture.state {
         case .began:
             presenter.interactiveTransition = InteractiveTransition()
@@ -295,7 +211,9 @@ open class PreviewController: UIViewController {
             setChromeHidden(true, animated: true)
             dismiss(animated: true)
         case .changed:
-            let percentComplete = translation.y / gesture.view!.bounds.height
+            let height = view.bounds.height
+            guard height > 0 else { return }
+            let percentComplete = translation.y / height
             if percentComplete < 0 {
                 if !presenter.reversedDismiss {
                     presenter.reversedDismiss.toggle()
@@ -332,16 +250,6 @@ open class PreviewController: UIViewController {
 }
 
 extension PreviewController: UIGestureRecognizerDelegate {
-    public func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldReceive touch: UITouch
-    ) -> Bool {
-        if let touchedView = touch.view, touchedView.isDescendant(of: bottomAttachmentStackView) {
-            return false
-        }
-        return true
-    }
-    
     public func gestureRecognizerShouldBegin(
         _ gestureRecognizer: UIGestureRecognizer
     ) -> Bool {
@@ -414,24 +322,8 @@ extension PreviewController {
     }
     
     internal var topView: UIView? {
-        contentContainerView
+        rootHostingController.view
     }
-}
-
-private final class GradientView: UIView {
-    override class var layerClass: AnyClass { CAGradientLayer.self }
-    private var gradientLayer: CAGradientLayer { layer as! CAGradientLayer }
-    
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        gradientLayer.colors = [
-            UIColor.clear.cgColor,
-            UIColor.black.withAlphaComponent(0.65).cgColor
-        ]
-        gradientLayer.locations = [0, 1]
-    }
-    
-    required init?(coder: NSCoder) { fatalError() }
 }
 
 private final class NavigationBarOverlayView: UIView {

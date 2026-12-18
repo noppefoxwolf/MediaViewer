@@ -1,8 +1,6 @@
 import UIKit
 
 final class PageViewController: UIPageViewController {
-    var onPageChanged: ((UIViewController) -> Void)?
-    
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
@@ -16,60 +14,5 @@ final class PageViewController: UIPageViewController {
             }
         }
         #endif
-    }
-    
-    override var keyCommands: [UIKeyCommand]? {
-        [
-            {
-                let command = UIKeyCommand(
-                    input: UIKeyCommand.inputLeftArrow,
-                    modifierFlags: [],
-                    action: #selector(backward)
-                )
-                command.wantsPriorityOverSystemBehavior = true
-                return command
-            }(),
-            {
-                let command = UIKeyCommand(
-                    input: UIKeyCommand.inputRightArrow,
-                    modifierFlags: [],
-                    action: #selector(forward)
-                )
-                command.wantsPriorityOverSystemBehavior = true
-                return command
-            }()
-        ]
-    }
-    
-    @objc func backward() {
-        guard let currentViewController = viewControllers?.first else {
-            return
-        }
-        let beforeViewController = dataSource?.pageViewController(self, viewControllerBefore: currentViewController)
-        if let beforeViewController {
-            setViewControllers(
-                [beforeViewController],
-                direction: .reverse,
-                animated: true,
-                completion: nil
-            )
-            onPageChanged?(beforeViewController)
-        }
-    }
-    
-    @objc func forward() {
-        guard let currentViewController = viewControllers?.first else {
-            return
-        }
-        let nextViewController = dataSource?.pageViewController(self, viewControllerAfter: currentViewController)
-        if let nextViewController {
-            setViewControllers(
-                [nextViewController],
-                direction: .forward,
-                animated: true,
-                completion: nil
-            )
-            onPageChanged?(nextViewController)
-        }
     }
 }

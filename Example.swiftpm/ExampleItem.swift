@@ -49,9 +49,9 @@ enum ExampleItem: Hashable, Identifiable {
         case .video(_, _, let subtitle):
             subtitle
         case .asyncText:
-            "Thumbnail + UIKit Attachment"
+            "Thumbnail + Share + Dismiss"
         case .customControls:
-            "Item Attachment Views"
+            "Item Attachment"
         case .failed:
             "Error State"
         }
@@ -93,11 +93,8 @@ enum ExampleItem: Hashable, Identifiable {
                 activityProvider: {
                     UIActivityItemsConfiguration(objects: [text as NSString])
                 },
-                attachment: PreviewAttachment(id: "uikit-attachment") {
-                    UIKitCaptionViewController(
-                        title: "UIKit Attachment",
-                        body: "Loaded asynchronously with a thumbnail and shareable text activity."
-                    )
+                attachment: PreviewAttachment(id: "async-attachment") {
+                    AsyncAttachmentView()
                 }
             )
         case .customControls:
@@ -108,7 +105,7 @@ enum ExampleItem: Hashable, Identifiable {
                 attachment: Self.makeSwiftUICaptionAttachment(
                     id: "custom-controls",
                     title: "Custom Item Controls",
-                    body: "This item injects its own bottom control bar via setItemAttachmentViews(_:animated:)."
+                    body: "This item injects its own bottom control bar via setItemAttachment."
                 )
             )
         case .failed:
@@ -126,21 +123,12 @@ enum ExampleItem: Hashable, Identifiable {
     private static let sharedMediaAttachment = makeSwiftUICaptionAttachment(
         id: "shared-media-group",
         title: "Shared Media Group (1–3)",
-        body: "Photo 1, Photo 2, and Sample Video share this attachment by ID without remounting."
+        body: "Photo 1, Photo 2, and Sample Video share this attachment by ID without remounting. Tap this caption to expand and collapse longer text, and swipe across items 1–3 to see the expanded state preserved."
     )
 
     private static func makeSwiftUICaptionAttachment(id: String, title: String, body: String) -> PreviewAttachment {
         PreviewAttachment(id: id) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.headline)
-                Text(body)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .environment(\.colorScheme, .dark)
+            ExpandableCaptionView(title: title, bodyText: body)
         }
     }
 
@@ -159,46 +147,58 @@ enum ExampleItem: Hashable, Identifiable {
     ]
 }
 
-private final class UIKitCaptionViewController: UIViewController {
-    private let titleText: String
-    private let bodyText: String
+private struct ExpandableCaptionView: View {
+    let title: String
+    let bodyText: String
+    @State private var isExpanded = false
 
-    init(title: String, body: String) {
-        self.titleText = title
-        self.bodyText = body
-        super.init(nibName: nil, bundle: nil)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.headline)
+            Text(bodyText)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(isExpanded ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(isExpanded ? "Show less" : "Show more")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.85))
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                isExpanded.toggle()
+            }
+        }
+        .environment(\.colorScheme, .dark)
     }
+}
 
-    required init?(coder: NSCoder) { fatalError() }
+private struct AsyncAttachmentView: View {
+    @Environment(\.dismissMediaViewer) private var dismissMediaViewer
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .clear
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Async Attachment")
+                    .font(.headline)
+                Text("Loaded asynchronously with a thumbnail, shareable text, and dismiss action.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-        let titleLabel = UILabel()
-        titleLabel.text = titleText
-        titleLabel.font = .preferredFont(forTextStyle: .headline)
-        titleLabel.textColor = .white
-
-        let bodyLabel = UILabel()
-        bodyLabel.text = bodyText
-        bodyLabel.font = .preferredFont(forTextStyle: .subheadline)
-        bodyLabel.textColor = .secondaryLabel
-        bodyLabel.overrideUserInterfaceStyle = .dark
-        bodyLabel.numberOfLines = 0
-
-        let stackView = UIStackView(arrangedSubviews: [titleLabel, bodyLabel])
-        stackView.axis = .vertical
-        stackView.spacing = 4
-        stackView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stackView)
-
-        NSLayoutConstraint.activate([
-            stackView.topAnchor.constraint(equalTo: view.topAnchor),
-            view.bottomAnchor.constraint(equalTo: stackView.bottomAnchor),
-            stackView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: stackView.trailingAnchor),
-        ])
+            Button("Close") {
+                dismissMediaViewer()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.white.opacity(0.2))
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -225,39 +225,37 @@ private final class CustomControlsItemViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        mediaPreviewController?.setItemAttachmentViews([makeControlBar()])
+        mediaPreviewController?.setItemAttachment { [weak self] in
+            HStack(spacing: 12) {
+                Button {
+                    self?.count -= 1
+                    self?.updateCountLabel()
+                } label: {
+                    Image(systemName: "minus")
+                        .frame(maxWidth: .infinity, minHeight: 24)
+                }
+                .buttonStyle(.bordered)
+                .tint(.white)
+
+                Button {
+                    self?.count += 1
+                    self?.updateCountLabel()
+                } label: {
+                    Image(systemName: "plus")
+                        .frame(maxWidth: .infinity, minHeight: 24)
+                }
+                .buttonStyle(.bordered)
+                .tint(.white)
+            }
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        mediaPreviewController?.setItemAttachmentViews([])
+        mediaPreviewController?.clearItemAttachment()
     }
 
     private func updateCountLabel() {
         countLabel.text = "Count: \(count)"
-    }
-
-    private func makeControlBar() -> UIView {
-        var minusConfig = UIButton.Configuration.tinted()
-        minusConfig.image = UIImage(systemName: "minus")
-        minusConfig.baseForegroundColor = .white
-        let minusButton = UIButton(configuration: minusConfig, primaryAction: UIAction { [weak self] _ in
-            self?.count -= 1
-            self?.updateCountLabel()
-        })
-
-        var plusConfig = UIButton.Configuration.tinted()
-        plusConfig.image = UIImage(systemName: "plus")
-        plusConfig.baseForegroundColor = .white
-        let plusButton = UIButton(configuration: plusConfig, primaryAction: UIAction { [weak self] _ in
-            self?.count += 1
-            self?.updateCountLabel()
-        })
-
-        let stackView = UIStackView(arrangedSubviews: [minusButton, plusButton])
-        stackView.axis = .horizontal
-        stackView.spacing = 12
-        stackView.distribution = .fillEqually
-        return stackView
     }
 }

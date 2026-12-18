@@ -1,22 +1,22 @@
-public import UIKit
+public import SwiftUI
 
 public struct PreviewAttachment: Sendable {
-    public typealias ViewControllerProvider = @MainActor @Sendable () -> UIViewController
+    public typealias ContentProvider = @MainActor @Sendable () -> AnyView
 
     internal let id: AnySendableHashable
-    private let viewControllerProvider: ViewControllerProvider
+    private let contentProvider: ContentProvider
 
-    public init<ID: Hashable & Sendable>(
+    public init<ID: Hashable & Sendable, Content: View>(
         id: ID = UUID(),
-        viewControllerProvider: @escaping ViewControllerProvider
+        @ViewBuilder content: @escaping @MainActor @Sendable () -> Content
     ) {
         self.id = AnySendableHashable(id)
-        self.viewControllerProvider = viewControllerProvider
+        self.contentProvider = { AnyView(content()) }
     }
 
     @MainActor
-    public func makeViewController() -> UIViewController {
-        viewControllerProvider()
+    public func makeView() -> AnyView {
+        contentProvider()
     }
 }
 
