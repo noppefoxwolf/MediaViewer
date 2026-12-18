@@ -1,22 +1,20 @@
 public import UIKit
-import AVKit
-import Combine
 
 public final class PreviewPage: Sendable, Identifiable {
     public let id: UUID
     
     public typealias ViewControllerProvider = @MainActor @Sendable () async -> UIViewController
-    public typealias ThumbnailViewControllerProviderProvider = @MainActor @Sendable () -> UIViewController?
+    public typealias ThumbnailViewControllerProvider = @MainActor @Sendable () -> UIViewController?
     public typealias ActivityProvider = @MainActor @Sendable () -> (any UIActivityItemsConfigurationReading)?
     
     private let viewControllerProvider: ViewControllerProvider
-    private let thumbnailViewControllerProvider: ThumbnailViewControllerProviderProvider?
+    private let thumbnailViewControllerProvider: ThumbnailViewControllerProvider?
     private let activityProvider: ActivityProvider?
     
     public init(
         id: UUID = UUID(),
         viewControllerProvider: @escaping ViewControllerProvider,
-        thumbnailViewControllerProvider: ThumbnailViewControllerProviderProvider? = nil,
+        thumbnailViewControllerProvider: ThumbnailViewControllerProvider? = nil,
         activityProvider: ActivityProvider? = nil
     ) {
         self.id = id

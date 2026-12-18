@@ -77,9 +77,11 @@ fileprivate final class Seekbar: UIControl {
         
         addObservePlayback()
         
-        player.publisher(for: \.currentItem).sink { [weak self] currentItem in
-            self?.addObserveDuration(currentItem)
-        }.store(in: &cancellables)
+        player.publisher(for: \.currentItem)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] currentItem in
+                self?.addObserveDuration(currentItem)
+            }.store(in: &cancellables)
         
     }
     
@@ -103,21 +105,25 @@ fileprivate final class Seekbar: UIControl {
     }
     
     func addObservePlayback() {
-        playbackObserver = player.publisher(for: \.rate).sink { [weak self] rate in
-            let paused = rate == 0
-            self?.playbackButton.configuration = .playback(paused: paused)
-        }
+        playbackObserver = player.publisher(for: \.rate)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] rate in
+                let paused = rate == 0
+                self?.playbackButton.configuration = .playback(paused: paused)
+            }
     }
     
     func addObserveDuration(_ item: AVPlayerItem?) {
         if let item {
-            durationObserver = item.publisher(for: \.duration).sink { [weak self] time in
-                let maximumValue = Float(time.seconds)
-                if maximumValue.isNormal {
-                    self?.slider.maximumValue = maximumValue
-                    self?.timeLabel.duration = time
+            durationObserver = item.publisher(for: \.duration)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] time in
+                    let maximumValue = Float(time.seconds)
+                    if maximumValue.isNormal {
+                        self?.slider.maximumValue = maximumValue
+                        self?.timeLabel.duration = time
+                    }
                 }
-            }
         } else {
             durationObserver = nil
             slider.maximumValue = 0

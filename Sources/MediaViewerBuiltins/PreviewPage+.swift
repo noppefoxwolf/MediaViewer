@@ -1,7 +1,5 @@
 import UIKit
-import SwiftUI
 import AVKit
-import Combine
 import MediaViewer
 
 // Convenience initializers using MediaViewerBuiltins components
