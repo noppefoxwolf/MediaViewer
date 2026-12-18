@@ -129,6 +129,7 @@ private struct BottomAttachmentOverlayView: View {
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
             }
+            .transition(.opacity)
             .opacity(model.isHidden ? 0 : 1)
             .allowsHitTesting(!model.isHidden)
             .environment(\.dismissMediaViewer, model.dismissAction)

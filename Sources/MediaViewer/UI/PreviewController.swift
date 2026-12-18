@@ -33,6 +33,8 @@ open class PreviewController: UIViewController {
     }()
 
     var wasBarHidden: Bool = false
+    private var isKeyboardPaging: Bool = false
+    private lazy var tapGesture = UITapGestureRecognizer(target: self, action: #selector(onTap))
 
     let pageViewController = PageViewController(
         transitionStyle: .scroll,
@@ -120,13 +122,14 @@ open class PreviewController: UIViewController {
         internalNavigationController.didMove(toParent: self)
         navigationBarOverlayView.navigationControllerView = internalNavigationController.view
         navigationBarOverlayView.barBackgroundView = internalNavigationController.barBackgroundView
+        navigationBarOverlayView.navigationBar = internalNavigationController.navigationBar
         internalNavigationController.uiDelegate = self
 
         refreshCurrentPreviewItem()
         pageViewController.delegate = self
         pageViewController.dataSource = self
 
-        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(onTap))
+        tapGesture.delegate = self
         pageViewController.view.addGestureRecognizer(tapGesture)
 
         let panGesture = UIPanGestureRecognizer()
@@ -175,7 +178,11 @@ open class PreviewController: UIViewController {
         guard previewPages.indices.contains(index) else { return }
         let page = previewPages[index]
         let vc = PreviewItemViewController(page, index: index)
-        pageViewController.setViewControllers([vc], direction: direction, animated: true)
+        let shouldAnimate = !isKeyboardPaging
+        isKeyboardPaging = shouldAnimate
+        pageViewController.setViewControllers([vc], direction: direction, animated: shouldAnimate) { [weak self] _ in
+            self?.isKeyboardPaging = false
+        }
         currentPreviewItemIndex = index
         updatePageAttachment()
     }
@@ -239,7 +246,9 @@ open class PreviewController: UIViewController {
             interactiveTransition.update(abs(percentComplete))
         case .ended:
             guard let interactiveTransition = presenter.interactiveTransition else { return }
-            if abs(translation.y) > 60 {
+            let velocity = gesture.velocity(in: view)
+            let projectedTranslationY = translation.y + velocity.y * 0.15
+            if abs(projectedTranslationY) > 60 {
                 interactiveTransition.finish { [weak self] in
                     if self?.presenter.interactiveTransition === interactiveTransition {
                         self?.presenter.interactiveTransition = nil
@@ -299,6 +308,17 @@ extension PreviewController: UIGestureRecognizerDelegate {
         let velocity = panGesture.velocity(in: panGesture.view)
         return abs(velocity.y) > abs(velocity.x)
     }
+
+    public func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        guard gestureRecognizer === tapGesture,
+              let otherTap = otherGestureRecognizer as? UITapGestureRecognizer else {
+            return false
+        }
+        return otherTap.numberOfTapsRequired == 2
+    }
 }
 
 extension PreviewController: UIPageViewControllerDataSource {
@@ -354,6 +374,11 @@ extension PreviewController: NavigationBarUIDelegate {
         let vc = UIActivityViewController(
             activityItemsConfiguration: configuration
         )
+        vc.completionWithItemsHandler = { [weak self] _, _, _, _ in
+            Task { @MainActor [weak self] in
+                self?.becomeFirstResponder()
+            }
+        }
         vc.popoverPresentationController?.sourceItem = internalNavigationController.activityBarButtonItem
         present(vc, animated: true)
     }
@@ -369,18 +394,29 @@ extension PreviewController {
     internal var topView: UIView? {
         rootHostingController.view
     }
+
+    internal var navigationBarOverlay: UIView {
+        navigationBarOverlayView
+    }
 }
 
 private final class NavigationBarOverlayView: UIView {
     weak var navigationControllerView: UIView?
     weak var barBackgroundView: UIView?
+    weak var navigationBar: UINavigationBar?
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hitView = super.hitTest(point, with: event) else {
             return nil
         }
-        if hitView === self || hitView === navigationControllerView || hitView === barBackgroundView {
+        if hitView === self || hitView === navigationControllerView || hitView === barBackgroundView || hitView === navigationBar {
             return nil
+        }
+        if let navigationBar, hitView.isDescendant(of: navigationBar) {
+            let hasInteractiveAncestor = sequence(first: hitView, next: { $0.superview })
+                .prefix(while: { $0 !== navigationBar })
+                .contains { $0 is UIControl }
+            return hasInteractiveAncestor ? hitView : nil
         }
         return hitView
     }
