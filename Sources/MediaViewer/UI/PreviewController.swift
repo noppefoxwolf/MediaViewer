@@ -3,7 +3,7 @@ import os
 
 open class PreviewController: UIViewController {
     let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier!,
+        subsystem: Bundle.main.bundleIdentifier ?? "MediaViewer",
         category: #file
     )
     
@@ -32,12 +32,12 @@ open class PreviewController: UIViewController {
     public var currentPreviewItemIndex: Int = 0
     
     public var currentPreviewItem: PreviewPage? {
-        guard currentPreviewItemIndex < previewPages.count else { return nil }
+        guard previewPages.indices.contains(currentPreviewItemIndex) else { return nil }
         return previewPages[currentPreviewItemIndex]
     }
     
     public func refreshCurrentPreviewItem() {
-        guard currentPreviewItemIndex < previewPages.count else { return }
+        guard previewPages.indices.contains(currentPreviewItemIndex) else { return }
         let page = previewPages[currentPreviewItemIndex]
         let vc = PreviewItemViewController(
             page,
@@ -141,7 +141,7 @@ extension PreviewController: UIPageViewControllerDataSource {
     ) -> UIViewController? {
         let previewItemViewController = viewController as! PreviewItemViewController
         let beforeIndex = previewItemViewController.index - 1
-        guard beforeIndex >= 0 && beforeIndex < previewPages.count else { return nil }
+        guard previewPages.indices.contains(beforeIndex) else { return nil }
         let page = previewPages[beforeIndex]
         return PreviewItemViewController(page, index: beforeIndex)
     }
@@ -152,7 +152,7 @@ extension PreviewController: UIPageViewControllerDataSource {
     ) -> UIViewController? {
         let previewItemViewController = viewController as! PreviewItemViewController
         let afterIndex = previewItemViewController.index + 1
-        guard afterIndex < previewPages.count else { return nil }
+        guard previewPages.indices.contains(afterIndex) else { return nil }
         let page = previewPages[afterIndex]
         return PreviewItemViewController(page, index: afterIndex)
     }
@@ -175,7 +175,7 @@ extension PreviewController: PageViewControllerUIDelegate {
     }
     
     func presentActivityActionTriggered() {
-        guard currentPreviewItemIndex < previewPages.count else { return }
+        guard previewPages.indices.contains(currentPreviewItemIndex) else { return }
         let page = previewPages[currentPreviewItemIndex]
         let configuration = page.makeActivityItemsConfiguration()
         guard let configuration else { return }

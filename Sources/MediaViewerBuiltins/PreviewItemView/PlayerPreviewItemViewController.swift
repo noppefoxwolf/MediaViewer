@@ -5,7 +5,7 @@ import Combine
 
 public final class PlayerPreviewItemViewController: UIViewController {
     let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier!,
+        subsystem: Bundle.main.bundleIdentifier ?? "MediaViewer",
         category: #file
     )
 

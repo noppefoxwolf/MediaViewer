@@ -15,7 +15,7 @@ fileprivate final class Seekbar: UIControl {
     private let timeLabel = TimeLabel()
     let slider = UISlider()
     let sliderControlValue = PassthroughSubject<Float, Never>()
-    var timeObserver: Any = ()
+    var timeObserver: Any? = nil
     var durationObserver: AnyCancellable? = nil
     var playbackObserver: AnyCancellable? = nil
     var cancellables: Set<AnyCancellable> = []
@@ -127,6 +127,7 @@ fileprivate final class Seekbar: UIControl {
     }
     
     func addObserveTime() {
+        removeObserveTime()
         let interval = CMTime(
             seconds: CATransaction.animationDuration(),
             preferredTimescale: 600
@@ -147,7 +148,9 @@ fileprivate final class Seekbar: UIControl {
     }
     
     func removeObserveTime() {
+        guard let timeObserver else { return }
         player.removeTimeObserver(timeObserver)
+        self.timeObserver = nil
     }
 }
 
@@ -190,7 +193,7 @@ fileprivate final class TimeLabel: UILabel {
     }
     
     func string(for time: CMTime?) -> String {
-        guard let time else { return "--:--" }
+        guard let time, time.seconds.isFinite, time.seconds >= 0 else { return "--:--" }
         let duration = time.seconds
         let minutes = Int(duration / 60)
         let seconds = Int(duration.truncatingRemainder(dividingBy: 60))
