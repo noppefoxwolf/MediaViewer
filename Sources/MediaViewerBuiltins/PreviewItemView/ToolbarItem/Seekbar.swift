@@ -13,7 +13,9 @@ public struct SeekbarView: UIViewRepresentable {
         Seekbar(player)
     }
 
-    public func updateUIView(_ uiView: Seekbar, context: Context) {}
+    public func updateUIView(_ uiView: Seekbar, context: Context) {
+        uiView.updatePlayer(player)
+    }
 
     public func sizeThatFits(_ proposal: ProposedViewSize, uiView: Seekbar, context: Context) -> CGSize? {
         let width = proposal.width ?? uiView.bounds.width
@@ -30,7 +32,7 @@ public struct SeekbarView: UIViewRepresentable {
 import Combine
 
 public final class Seekbar: UIControl {
-    let player: AVPlayer
+    private(set) var player: AVPlayer
     let playbackButton = UIButton(configuration: .playback())
     private let timeLabel = TimeLabel()
     let slider = UISlider()
@@ -40,6 +42,10 @@ public final class Seekbar: UIControl {
     var cancellables: Set<AnyCancellable> = []
     private var isScrubbing: Bool = false
     private var wasPlayingBeforeScrub: Bool = false
+
+    public convenience init(player: AVPlayer) {
+        self.init(player)
+    }
 
     public init(_ player: AVPlayer) {
         self.player = player
@@ -63,11 +69,13 @@ public final class Seekbar: UIControl {
             rightAnchor.constraint(equalTo: stackView.rightAnchor),
         ])
 
+        playbackButton.accessibilityLabel = "Play"
         playbackButton.addAction(UIAction { [weak self] _ in
             self?.onTapPlaybackButton()
         }, for: .primaryActionTriggered)
 
         slider.tintColor = .white
+        slider.accessibilityLabel = "Seek position"
         if #available(iOS 26.0, visionOS 26.0, *) {
             slider.sliderStyle = .thumbless
         }
@@ -87,6 +95,31 @@ public final class Seekbar: UIControl {
         slider.addAction(endScrubAction, for: .touchUpOutside)
         slider.addAction(endScrubAction, for: .touchCancel)
 
+        bindPlayerObservers()
+    }
+
+    public func updatePlayer(_ newPlayer: AVPlayer) {
+        guard player !== newPlayer else { return }
+        removeObserveTime()
+        durationObserver = nil
+        playbackObserver = nil
+        cancellables.removeAll()
+        isScrubbing = false
+        wasPlayingBeforeScrub = false
+
+        player = newPlayer
+        slider.value = 0
+        slider.maximumValue = 0
+        timeLabel.currentTime = nil
+        timeLabel.duration = nil
+
+        bindPlayerObservers()
+        if superview != nil {
+            addObserveTime()
+        }
+    }
+
+    private func bindPlayerObservers() {
         addObservePlayback()
 
         player.publisher(for: \.currentItem)
@@ -116,6 +149,7 @@ public final class Seekbar: UIControl {
     private func scrubChanged() {
         let time = CMTime(seconds: Double(slider.value), preferredTimescale: 600)
         timeLabel.currentTime = time
+        slider.accessibilityValue = timeLabel.accessibilityValue
         player.currentItem?.cancelPendingSeeks()
         player.seek(to: time)
     }
@@ -149,6 +183,7 @@ public final class Seekbar: UIControl {
             .sink { [weak self] rate in
                 let paused = rate == 0
                 self?.playbackButton.configuration = .playback(paused: paused)
+                self?.playbackButton.accessibilityLabel = paused ? "Play" : "Pause"
             }
     }
 
@@ -165,11 +200,13 @@ public final class Seekbar: UIControl {
                         self.slider.maximumValue = 0
                         self.timeLabel.duration = nil
                     }
+                    self.slider.accessibilityValue = self.timeLabel.accessibilityValue
                 }
         } else {
             durationObserver = nil
             slider.maximumValue = 0
             timeLabel.duration = nil
+            slider.accessibilityValue = timeLabel.accessibilityValue
         }
     }
 
@@ -188,6 +225,7 @@ public final class Seekbar: UIControl {
                     if time.isNumeric, time.seconds.isFinite, time.seconds >= 0 {
                         self.slider.setValue(Float(time.seconds), animated: false)
                         self.timeLabel.currentTime = time
+                        self.slider.accessibilityValue = self.timeLabel.accessibilityValue
                     }
                 }
             }
@@ -227,6 +265,7 @@ fileprivate final class TimeLabel: UILabel {
         super.init(frame: .null)
         font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
         textColor = .white
+        isAccessibilityElement = false
         update()
     }
 
@@ -238,6 +277,7 @@ fileprivate final class TimeLabel: UILabel {
         let currentTimeText = string(for: currentTime)
         let durationText = string(for: duration)
         self.text = "\(currentTimeText) / \(durationText)"
+        self.accessibilityValue = "\(currentTimeText) of \(durationText)"
     }
 
     func string(for time: CMTime?) -> String {
