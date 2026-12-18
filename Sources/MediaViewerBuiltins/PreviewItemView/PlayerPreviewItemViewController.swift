@@ -15,6 +15,7 @@ public final class PlayerPreviewItemViewController: UIViewController {
 
     let player: AVPlayer
     var cancellables: Set<AnyCancellable> = []
+    private var errorObserver: AnyCancellable?
     private var shouldResumeOnAppear = true
 
     public init(player: AVPlayer) {
@@ -50,7 +51,19 @@ public final class PlayerPreviewItemViewController: UIViewController {
         super.viewDidLoad()
         playerView.playerLayer.player = player
 
-        player.currentItem?
+        player.publisher(for: \.currentItem)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] item in
+                self?.observeError(for: item)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func observeError(for item: AVPlayerItem?) {
+        errorObserver = nil
+        contentUnavailableView.configuration = UIContentUnavailableConfiguration.empty()
+        guard let item else { return }
+        errorObserver = item
             .publisher(for: \.error)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] error in
@@ -60,13 +73,18 @@ public final class PlayerPreviewItemViewController: UIViewController {
                 }
                 self?.contentUnavailableView.configuration = configuration
             }
-            .store(in: &cancellables)
     }
 
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         logger.debug("\(#function)")
         if shouldResumeOnAppear {
+            if let item = player.currentItem,
+               item.duration.isNumeric,
+               item.duration.seconds > 0,
+               player.currentTime().seconds >= item.duration.seconds - 0.1 {
+                player.seek(to: .zero)
+            }
             player.play()
         }
         mediaPreviewController?.setItemAttachment(owner: self) {
