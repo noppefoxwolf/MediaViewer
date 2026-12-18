@@ -1,11 +1,11 @@
 import MediaViewer
+import MediaViewerCore
 import UIKit
 
 internal final class AnchorViewController: UIViewController {
     var onDismiss: (() -> Void)?
     private weak var previewController: DismissalTrackingPreviewController?
-    private var appliedItemIDs: [UUID] = []
-    private var appliedSelectedItemID: UUID?
+    private var syncState = PresentationSyncState<UUID>()
     private var desiredState: (items: [PreviewPage], selectedItem: PreviewPage?)?
 
     override func viewDidAppear(_ animated: Bool) {
@@ -45,38 +45,40 @@ internal final class AnchorViewController: UIViewController {
         selectedItem: PreviewPage
     ) {
         let itemIDs = items.map(\.id)
-        let currentPreviewItemIndex = items.firstIndex(where: { $0 === selectedItem })
-            ?? items.firstIndex(where: { $0.id == selectedItem.id })
-            ?? 0
+        let identityIndex = items.firstIndex(where: { $0 === selectedItem })
 
         if let previewController {
             guard !previewController.isBeingDismissed else { return }
-            let pagesChanged = itemIDs != appliedItemIDs
-            let selectionChanged = selectedItem.id != appliedSelectedItemID
-
-            if pagesChanged {
+            let plan = syncState.planUpdate(
+                itemIDs: itemIDs,
+                selectedID: selectedItem.id,
+                identityIndex: identityIndex
+            )
+            if plan.pagesChanged {
                 previewController.previewPages = items
-                appliedItemIDs = itemIDs
             }
-            if pagesChanged || selectionChanged {
-                previewController.currentPreviewItemIndex = currentPreviewItemIndex
-                appliedSelectedItemID = selectedItem.id
+            if plan.shouldUpdateIndex {
+                previewController.currentPreviewItemIndex = plan.targetIndex
             }
             return
         }
 
         guard presentedViewController == nil else { return }
 
+        let initialIndex = PresentationSyncState.resolveIndex(
+            itemIDs: itemIDs,
+            selectedID: selectedItem.id,
+            identityIndex: identityIndex
+        )
         let previewController = DismissalTrackingPreviewController()
         previewController.onDismiss = { [weak self, weak previewController] in
             guard let self, self.resetAppliedState(for: previewController) else { return }
             self.onDismiss?()
         }
-        previewController.currentPreviewItemIndex = currentPreviewItemIndex
+        previewController.currentPreviewItemIndex = initialIndex
         previewController.previewPages = items
         self.previewController = previewController
-        self.appliedItemIDs = itemIDs
-        self.appliedSelectedItemID = selectedItem.id
+        syncState.recordInitialPresentation(itemIDs: itemIDs, selectedID: selectedItem.id)
 
         present(previewController, animated: true)
     }
@@ -95,8 +97,7 @@ internal final class AnchorViewController: UIViewController {
     private func resetAppliedState(for target: DismissalTrackingPreviewController?) -> Bool {
         guard let target, previewController === target else { return false }
         previewController = nil
-        appliedItemIDs = []
-        appliedSelectedItemID = nil
+        syncState.reset()
         return true
     }
 }

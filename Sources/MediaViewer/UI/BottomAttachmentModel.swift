@@ -1,3 +1,4 @@
+import MediaViewerCore
 import Observation
 import SwiftUI
 import UIKit
@@ -5,42 +6,47 @@ import UIKit
 @Observable
 @MainActor
 internal final class BottomAttachmentModel {
-    var attachmentID: String? = nil
+    private var state = BottomAttachmentState<ObjectIdentifier>()
     var attachmentView: AnyView? = nil
     var itemAttachmentView: AnyView? = nil
-    var isHidden: Bool = false
     var dismissAction = DismissMediaViewerAction()
-    private var itemAttachmentOwnerID: ObjectIdentifier? = nil
+
+    var attachmentID: String? {
+        state.attachmentID
+    }
+
+    var isHidden: Bool {
+        state.isHidden
+    }
 
     var hasVisibleAttachments: Bool {
-        attachmentView != nil || itemAttachmentView != nil
+        state.hasVisibleAttachments
     }
 
     func setAttachment(_ attachment: PreviewAttachment?) {
-        if attachmentID == attachment?.id {
+        guard state.updatePageAttachment(id: attachment?.id) else {
             return
         }
-        attachmentID = attachment?.id
         attachmentView = attachment?.makeView()
     }
 
     func setItemAttachment(_ view: AnyView?, ownerID: ObjectIdentifier? = nil, animated: Bool) {
-        itemAttachmentOwnerID = view != nil ? ownerID : nil
         updateState(animated: animated) {
+            state.setItemAttachment(present: view != nil, ownerID: ownerID)
             itemAttachmentView = view
         }
     }
 
     func clearItemAttachment(ownerID: ObjectIdentifier? = nil, animated: Bool) {
-        if let ownerID, itemAttachmentOwnerID != ownerID {
-            return
+        updateState(animated: animated) {
+            guard state.clearItemAttachment(ownerID: ownerID) else { return }
+            itemAttachmentView = nil
         }
-        setItemAttachment(nil, ownerID: nil, animated: animated)
     }
 
     func setHidden(_ hidden: Bool, animated: Bool) {
         updateState(animated: animated) {
-            isHidden = hidden
+            state.isHidden = hidden
         }
     }
 

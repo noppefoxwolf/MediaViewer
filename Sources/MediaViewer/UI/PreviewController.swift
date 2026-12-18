@@ -1,3 +1,4 @@
+import MediaViewerCore
 public import SwiftUI
 public import UIKit
 
@@ -58,7 +59,7 @@ open class PreviewController: UIViewController {
     }
 
     public var currentPreviewItem: PreviewPage? {
-        guard previewPages.indices.contains(currentPreviewItemIndex) else { return nil }
+        guard PageIndexMath.isValidIndex(currentPreviewItemIndex, count: previewPages.count) else { return nil }
         return previewPages[currentPreviewItemIndex]
     }
 
@@ -73,7 +74,7 @@ open class PreviewController: UIViewController {
             updatePageAttachment()
             return
         }
-        let clampedIndex = min(max(currentPreviewItemIndex, 0), previewPages.count - 1)
+        let clampedIndex = PageIndexMath.clampedIndex(currentPreviewItemIndex, count: previewPages.count)
         let page = previewPages[clampedIndex]
         let vc = PreviewItemViewController(
             page,
