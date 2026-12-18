@@ -1,19 +1,21 @@
 import UIKit
 
 final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransitioning {
+    private weak var previewController: PreviewController?
     private weak var transitionContext: UIViewControllerContextTransitioning?
     var reversed: Bool = false
+
+    init(previewController: PreviewController?) {
+        self.previewController = previewController
+        super.init()
+    }
 
     func startInteractiveTransition(_ transitionContext: any UIViewControllerContextTransitioning) {
         self.transitionContext = transitionContext
     }
 
     private var previewControllerView: UIView? {
-        guard let transitionContext = transitionContext,
-              let previewController = transitionContext.viewController(forKey: .from) as? PreviewController else {
-            return nil
-        }
-        return previewController.topView
+        previewController?.topView
     }
 
     private func animateToPosition(

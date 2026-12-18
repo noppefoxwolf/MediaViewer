@@ -1,10 +1,24 @@
 import UIKit
 
 final class PresentationController: UIPresentationController {
+    private weak var previewController: PreviewController?
+
+    init(
+        presentedViewController: UIViewController,
+        presenting presentingViewController: UIViewController?,
+        previewController: PreviewController?
+    ) {
+        self.previewController = previewController
+        super.init(
+            presentedViewController: presentedViewController,
+            presenting: presentingViewController
+        )
+    }
+
     override func presentationTransitionWillBegin() {
         containerView?.backgroundColor = .clear
         guard let presentedView,
-              let previewController = presentedViewController as? PreviewController else {
+              let previewController else {
             return
         }
         containerView?.addSubview(presentedView)

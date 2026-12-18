@@ -57,8 +57,7 @@ extension PreviewController: UIPageViewControllerDelegate {
         transitionCompleted completed: Bool
     ) {
         guard completed else { return }
-        let currentViewController = pageViewController.viewControllers?.first as? PreviewItemViewController
-        if let currentViewController {
+        if let currentViewController = currentPreviewItemViewController {
             currentPreviewItemIndex = currentViewController.index
             updatePageAttachment()
         }

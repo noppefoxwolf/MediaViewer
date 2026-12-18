@@ -17,7 +17,7 @@ extension PreviewController {
                   presenter.interactiveTransition == nil else {
                 return
             }
-            presenter.interactiveTransition = InteractiveTransition()
+            presenter.interactiveTransition = InteractiveTransition(previewController: self)
             wasBarHidden = internalNavigationController.isNavigationBarHidden
             setChromeHidden(true, animated: true)
             dismiss(animated: true)
@@ -73,10 +73,10 @@ extension PreviewController {
     }
 
     private var isCurrentItemZoomed: Bool {
-        guard let itemVC = pageViewController.viewControllers?.first as? PreviewItemViewController else {
+        guard let itemView = pageViewController.viewControllers?.first?.view else {
             return false
         }
-        return containsZoomedScrollView(in: itemVC.view)
+        return containsZoomedScrollView(in: itemView)
     }
 
     private func containsZoomedScrollView(in view: UIView) -> Bool {
