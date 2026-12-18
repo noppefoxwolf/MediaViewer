@@ -12,6 +12,9 @@ final class PresentationController: UIPresentationController {
         previewController
             .topView?
             .alpha = 0
+        previewController
+            .navigationBarOverlay
+            .alpha = 0
 
         let fromTransition: CGAffineTransform
         let fromScale: Double

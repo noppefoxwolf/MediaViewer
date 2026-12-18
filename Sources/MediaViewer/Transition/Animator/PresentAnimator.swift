@@ -4,13 +4,20 @@ final class PresentAnimator: Animator {
     override func interruptibleAnimator(
         using transitionContext: any UIViewControllerContextTransitioning
     ) -> any UIViewImplicitlyAnimating {
-        let previewController = transitionContext.viewController(forKey: .to) as! PreviewController
-        
         let duration = transitionDuration(using: transitionContext)
         let animator = UIViewPropertyAnimator(
             duration: duration,
             dampingRatio: 0.82
         )
+        guard let previewController = transitionContext.viewController(forKey: .to) as? PreviewController else {
+            animator.addCompletion { _ in
+                MainActor.assumeIsolated {
+                    transitionContext.completeTransition(false)
+                }
+            }
+            return animator
+        }
+
         animator.addAnimations {
             previewController
                 .currentTransitionView?
@@ -22,6 +29,9 @@ final class PresentAnimator: Animator {
         animator.addAnimations {
             previewController
                 .topView?
+                .alpha = 1
+            previewController
+                .navigationBarOverlay
                 .alpha = 1
         }
         animator.addAnimations {
