@@ -42,6 +42,7 @@ public final class Seekbar: UIControl {
     var cancellables: Set<AnyCancellable> = []
     private var isScrubbing: Bool = false
     private var wasPlayingBeforeScrub: Bool = false
+    private var scrubGeneration: Int = 0
 
     public convenience init(player: AVPlayer) {
         self.init(player)
@@ -104,6 +105,7 @@ public final class Seekbar: UIControl {
         durationObserver = nil
         playbackObserver = nil
         cancellables.removeAll()
+        scrubGeneration &+= 1
         isScrubbing = false
         wasPlayingBeforeScrub = false
 
@@ -141,6 +143,7 @@ public final class Seekbar: UIControl {
     required init?(coder: NSCoder) { fatalError() }
 
     private func beginScrubbing() {
+        scrubGeneration &+= 1
         isScrubbing = true
         wasPlayingBeforeScrub = !player.isPaused
         player.pause()
@@ -151,16 +154,32 @@ public final class Seekbar: UIControl {
         timeLabel.currentTime = time
         slider.accessibilityValue = timeLabel.accessibilityValue
         player.currentItem?.cancelPendingSeeks()
-        player.seek(to: time)
+
+        if !isScrubbing {
+            // Handle non-touch valueChanged events (e.g. VoiceOver accessibility increment/decrement).
+            scrubGeneration &+= 1
+            let generation = scrubGeneration
+            isScrubbing = true
+            player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let self, self.scrubGeneration == generation, !self.slider.isTracking else { return }
+                    self.isScrubbing = false
+                }
+            }
+        } else {
+            player.seek(to: time)
+        }
     }
 
     private func endScrubbing() {
+        scrubGeneration &+= 1
+        let generation = scrubGeneration
         let time = CMTime(seconds: Double(slider.value), preferredTimescale: 600)
         let shouldResume = wasPlayingBeforeScrub
         player.currentItem?.cancelPendingSeeks()
-        player.seek(to: time) { [weak self] finished in
+        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, self.scrubGeneration == generation, !self.slider.isTracking else { return }
                 self.isScrubbing = false
                 if finished, shouldResume, self.superview != nil {
                     self.player.play()

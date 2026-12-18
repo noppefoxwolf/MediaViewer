@@ -2,9 +2,9 @@ public import UIKit
 
 public final class ThumbnailViewController: UIViewController {
     let thumbnailImageView = UIImageView()
-    nonisolated(unsafe) private var loadTask: Task<Void, Never>?
+    private nonisolated(unsafe) var loadTask: Task<Void, Never>?
 
-    public init(unfolding: @escaping () async -> UIImage?) {
+    public init(unfolding: @escaping @MainActor @Sendable () async -> UIImage?) {
         super.init(nibName: nil, bundle: nil)
         loadTask = Task { [weak self] in
             let image = await unfolding()
