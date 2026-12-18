@@ -34,6 +34,7 @@ internal final class BottomAttachmentModel {
     var itemAttachmentView: AnyView? = nil
     var isHidden: Bool = false
     var dismissAction = DismissMediaViewerAction()
+    private var itemAttachmentOwnerID: ObjectIdentifier? = nil
 
     var hasVisibleAttachments: Bool {
         attachmentView != nil || itemAttachmentView != nil
@@ -47,7 +48,8 @@ internal final class BottomAttachmentModel {
         attachmentView = attachment?.makeView()
     }
 
-    func setItemAttachment(_ view: AnyView?, animated: Bool) {
+    func setItemAttachment(_ view: AnyView?, ownerID: ObjectIdentifier? = nil, animated: Bool) {
+        itemAttachmentOwnerID = view != nil ? ownerID : nil
         if animated {
             withAnimation(.easeInOut(duration: UINavigationController.hideShowBarDuration)) {
                 itemAttachmentView = view
@@ -55,6 +57,13 @@ internal final class BottomAttachmentModel {
         } else {
             itemAttachmentView = view
         }
+    }
+
+    func clearItemAttachment(ownerID: ObjectIdentifier? = nil, animated: Bool) {
+        if let ownerID, itemAttachmentOwnerID != ownerID {
+            return
+        }
+        setItemAttachment(nil, ownerID: nil, animated: animated)
     }
 
     func setHidden(_ hidden: Bool, animated: Bool) {
