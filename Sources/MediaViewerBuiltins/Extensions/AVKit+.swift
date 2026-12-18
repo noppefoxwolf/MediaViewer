@@ -1,6 +1,7 @@
 import AVKit
 
 extension AVAsset {
+    @MainActor
     func makeThumbnailImage() async -> UIImage? {
         do {
             let duration = try await self.load(.duration)

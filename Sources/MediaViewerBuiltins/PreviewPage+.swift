@@ -1,6 +1,14 @@
-import UIKit
-import AVKit
-import MediaViewer
+public import UIKit
+public import AVKit
+public import MediaViewer
+
+private struct UncheckedSendableBox<Value>: @unchecked Sendable {
+    let value: Value
+}
+
+private struct WeakUncheckedSendableBox<Value: AnyObject>: @unchecked Sendable {
+    weak var value: Value?
+}
 
 // Convenience initializers using MediaViewerBuiltins components
 extension PreviewPage {
@@ -24,20 +32,22 @@ extension PreviewPage {
             attachment: attachment
         )
     }
-    
+
     public convenience init(
         id: UUID = UUID(),
         player: AVPlayer,
         attachment: PreviewAttachment? = nil
     ) {
+        let playerBox = UncheckedSendableBox(value: player)
+        let weakPlayerBox = WeakUncheckedSendableBox(value: player)
         self.init(
             id: id,
             viewControllerProvider: {
-                PlayerPreviewItemViewController(player: player)
+                PlayerPreviewItemViewController(player: playerBox.value)
             },
-            thumbnailViewControllerProvider: { [weak player] in
-                ThumbnailViewController { [weak player] in
-                    await player?.currentItem?.asset.makeThumbnailImage()
+            thumbnailViewControllerProvider: {
+                ThumbnailViewController {
+                    await weakPlayerBox.value?.currentItem?.asset.makeThumbnailImage()
                 }
             },
             attachment: attachment
