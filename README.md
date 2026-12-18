@@ -117,7 +117,7 @@ let pages = [
 
 Attachment views can dismiss the viewer using `@Environment(\.dismissMediaViewer)`.
 
-Custom item view controllers can also provide item-specific bottom controls (like `SeekbarView`) via `mediaPreviewController?.setItemAttachment(animated:content:)` and remove them with `clearItemAttachment(animated:)`.
+Custom item view controllers can also provide item-specific bottom controls (like `SeekbarView`) via `mediaPreviewController?.setItemAttachment(owner: self) { ... }` and remove them with `clearItemAttachment(owner: self)` (passing `owner: self` prevents an outgoing page from clearing an adjacent page's controls during swipe transitions).
 
 ## API Reference
 
@@ -159,8 +159,8 @@ Displays `PreviewPage` items with paging, bar hiding on tap, interactive dismiss
 - `currentPreviewItemIndex: Int` - Currently visible page index
 - `currentPreviewItem: PreviewPage?` - Currently visible page
 - `delegate: (any PreviewControllerDelegate)?` - Delegate for morphing transitions
-- `setItemAttachment(animated: Bool = true, @ViewBuilder content: () -> Content)` - Sets item-specific bottom controls (such as a video seekbar)
-- `clearItemAttachment(animated: Bool = true)` - Clears item-specific bottom controls
+- `setItemAttachment(owner: AnyObject? = nil, animated: Bool = true, @ViewBuilder content: () -> Content)` - Sets item-specific bottom controls (such as a video seekbar)
+- `clearItemAttachment(owner: AnyObject? = nil, animated: Bool = true)` - Clears item-specific bottom controls (scoped to `owner` when provided)
 
 ### `PreviewControllerDelegate`
 

@@ -66,7 +66,8 @@ public final class ImagePreviewItemViewController: UIViewController, UIScrollVie
         with coordinator: any UIViewControllerTransitionCoordinator
     ) {
         super.viewWillTransition(to: size, with: coordinator)
-        coordinator.animate { _ in
+        coordinator.animate { [weak self] _ in
+            guard let self else { return }
             if self.scrollView.zoomScale > self.scrollView.minimumZoomScale + 0.01 {
                 self.scrollView.setZoomScale(self.scrollView.minimumZoomScale, animated: false)
             }

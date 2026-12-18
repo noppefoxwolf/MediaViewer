@@ -225,7 +225,7 @@ private final class CustomControlsItemViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        mediaPreviewController?.setItemAttachment { [weak self] in
+        mediaPreviewController?.setItemAttachment(owner: self) { [weak self] in
             HStack(spacing: 12) {
                 Button {
                     self?.count -= 1
@@ -252,7 +252,7 @@ private final class CustomControlsItemViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        mediaPreviewController?.clearItemAttachment()
+        mediaPreviewController?.clearItemAttachment(owner: self)
     }
 
     private func updateCountLabel() {

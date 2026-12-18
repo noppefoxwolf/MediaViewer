@@ -1,20 +1,20 @@
-import MediaViewer
-public import UIKit
-public import AVKit
-import os
 import Combine
+import MediaViewer
+import os
+public import AVKit
+public import UIKit
 
 public final class PlayerPreviewItemViewController: UIViewController {
-    let logger = Logger(
+    private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "MediaViewer",
-        category: #file
+        category: #fileID
     )
 
     private let playerView = AVPlayerView()
     private let contentUnavailableView = UIContentUnavailableView(configuration: .empty())
 
     let player: AVPlayer
-    var cancellables: Set<AnyCancellable> = []
+    private var cancellables: Set<AnyCancellable> = []
     private var errorObserver: AnyCancellable?
     private var shouldResumeOnAppear = true
 
@@ -114,9 +114,4 @@ public final class PlayerPreviewItemViewController: UIViewController {
         player.pause()
         mediaPreviewController?.clearItemAttachment(owner: self)
     }
-}
-
-fileprivate final class AVPlayerView: UIView {
-    override class var layerClass: AnyClass { AVPlayerLayer.self }
-    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
 }
