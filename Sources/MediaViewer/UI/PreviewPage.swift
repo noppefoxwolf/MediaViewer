@@ -7,6 +7,8 @@ public final class PreviewPage: Sendable, Identifiable {
     public typealias ThumbnailViewControllerProvider = @MainActor @Sendable () -> UIViewController?
     public typealias ActivityProvider = @MainActor @Sendable () -> (any UIActivityItemsConfigurationReading)?
     
+    public let attachment: PreviewAttachment?
+    
     private let viewControllerProvider: ViewControllerProvider
     private let thumbnailViewControllerProvider: ThumbnailViewControllerProvider?
     private let activityProvider: ActivityProvider?
@@ -15,12 +17,14 @@ public final class PreviewPage: Sendable, Identifiable {
         id: UUID = UUID(),
         viewControllerProvider: @escaping ViewControllerProvider,
         thumbnailViewControllerProvider: ThumbnailViewControllerProvider? = nil,
-        activityProvider: ActivityProvider? = nil
+        activityProvider: ActivityProvider? = nil,
+        attachment: PreviewAttachment? = nil
     ) {
         self.id = id
         self.viewControllerProvider = viewControllerProvider
         self.thumbnailViewControllerProvider = thumbnailViewControllerProvider
         self.activityProvider = activityProvider
+        self.attachment = attachment
     }
     
     @MainActor

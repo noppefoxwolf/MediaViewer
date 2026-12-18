@@ -2,18 +2,26 @@
 
 ![](https://github.com/noppefoxwolf/MediaViewer/blob/main/.github/example.gif)
 
-A modern, lightweight media viewer for iOS apps with built-in support for images, videos, and custom content. Features smooth morphing transitions, lazy loading, and a clean UITab-inspired API.
+A modern, lightweight media viewer for iOS and visionOS with built-in support for images, videos, custom content, SwiftUI integration, and bottom attachments.
 
 ## Features
 
-- [x] **Zero Dependencies** - Pure UIKit implementation
-- [x] **Multi-Media Support** - Images, videos, and custom content
-- [x] **Morphing Transitions** - Smooth animations between views
-- [x] **Async Loading** - Show thumbnails while content loads
-- [x] **Custom Content** - Any UIViewController via providers
-- [x] **Landscape Support** - Full orientation support
-- [x] **Swift 6 Ready** - Modern concurrency and type safety
-- [x] **UITab-like API** - Familiar and intuitive design
+- **Zero Dependencies** - Pure UIKit core with optional Builtins and SwiftUI modules
+- **Multi-Media Support** - Zoomable images, `AVPlayer` videos with seekbar, and any custom `UIViewController`
+- **Smooth Transitions** - Morphing presentation and interactive vertical pan-to-dismiss
+- **Async Loading** - Display thumbnails immediately while full content loads asynchronously
+- **Bottom Attachments** - Attach captions or custom views with automatic gradient backdrop, shareable across page groups by `id`
+- **SwiftUI Support** - Present with `.mediaViewer(item:items:)` and build attachments directly from SwiftUI views
+- **Keyboard Navigation** - Left/right arrow key paging support
+- **Swift 6 Ready** - Full strict concurrency support
+
+## Modules
+
+| Product | Description |
+| --- | --- |
+| `MediaViewer` | Core viewer (`PreviewController`, `PreviewPage`, `PreviewAttachment`, transitions) |
+| `MediaViewerBuiltins` | Built-in image/video viewers, `Seekbar`, and `PreviewPage` convenience initializers |
+| `MediaViewerSwiftUI` | SwiftUI `.mediaViewer(item:items:)` modifier and SwiftUI `PreviewAttachment` initializer |
 
 ## Installation
 
@@ -21,14 +29,15 @@ A modern, lightweight media viewer for iOS apps with built-in support for images
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/noppefoxwolf/MediaViewer", from: "1.0.0")
+    .package(url: "https://github.com/noppefoxwolf/MediaViewer", from: "0.1.2")
 ],
 targets: [
     .target(
         name: "YourTarget",
         dependencies: [
             "MediaViewer",
-            "MediaViewerBuiltins" // For convenience initializers
+            "MediaViewerBuiltins", // Optional: image & video convenience initializers
+            "MediaViewerSwiftUI",  // Optional: SwiftUI modifier & attachment helper
         ]
     )
 ]
@@ -36,11 +45,13 @@ targets: [
 
 ## Quick Start
 
+### UIKit
+
 ```swift
+import AVFoundation
 import MediaViewer
 import MediaViewerBuiltins
 
-// Create media pages
 let pages = [
     PreviewPage(image: UIImage(named: "photo")!),
     PreviewPage(player: AVPlayer(url: videoURL)),
@@ -49,76 +60,120 @@ let pages = [
     })
 ]
 
-// Present media viewer
 let previewController = PreviewController()
+previewController.delegate = self
 previewController.previewPages = pages
 previewController.currentPreviewItemIndex = 0
 present(previewController, animated: true)
 ```
 
-## API Reference
-
-### PreviewPage
-
-The core class representing content to be previewed. Conforms to `Identifiable`, `Equatable`, and `Hashable`.
-
-#### Convenience Initializers (MediaViewerBuiltins)
+### SwiftUI
 
 ```swift
-// Images - uses optimized ImagePreviewItemViewController
-let imagePage = PreviewPage(image: UIImage(named: "photo")!)
+import MediaViewer
+import MediaViewerBuiltins
+import MediaViewerSwiftUI
+import SwiftUI
 
-// Videos - uses PlayerPreviewItemViewController
-let videoPage = PreviewPage(player: AVPlayer(url: videoURL))
+struct ContentView: View {
+    @State private var selectedItem: PreviewPage?
+    let pages: [PreviewPage]
+
+    var body: some View {
+        Button("Open Viewer") {
+            selectedItem = pages.first
+        }
+        .mediaViewer(item: $selectedItem, items: pages)
+    }
+}
+```
+
+## Attachments
+
+Use `PreviewAttachment` to display captions or custom UI at the bottom of the viewer.
+Pages sharing the same attachment `id` reuse the same view controller instance without remounting when swiping between them. For video items, the built-in seekbar stacks automatically below the attachment.
+
+```swift
+import MediaViewer
+import MediaViewerBuiltins
+import MediaViewerSwiftUI
+import SwiftUI
+
+let sharedAttachment = PreviewAttachment(id: "post-1") {
+    VStack(alignment: .leading, spacing: 4) {
+        Text("Post Title").font(.headline)
+        Text("Caption shared across items 1–3.").font(.subheadline)
+    }
+    .foregroundStyle(.white)
+    .frame(maxWidth: .infinity, alignment: .leading)
+}
+
+let pages = [
+    PreviewPage(image: image1, attachment: sharedAttachment),
+    PreviewPage(image: image2, attachment: sharedAttachment),
+    PreviewPage(player: player, attachment: sharedAttachment), // Shows caption + seekbar
+]
+```
+
+For UIKit-only attachments, pass a `UIViewController` provider:
+
+```swift
+let attachment = PreviewAttachment(id: "post-1") {
+    CaptionViewController(text: "Caption text")
+}
+```
+
+Custom item view controllers can also provide item-specific bottom controls (like `Seekbar`) via `mediaPreviewController?.setItemAttachmentViews(_:animated:)`.
+
+## API Reference
+
+### `PreviewPage`
+
+Represents a single page in the viewer. Conforms to `Sendable` and `Identifiable`.
+
+#### Convenience Initializers (`MediaViewerBuiltins`)
+
+```swift
+let imagePage = PreviewPage(image: image, attachment: attachment)
+let videoPage = PreviewPage(player: player, attachment: attachment)
 ```
 
 #### Custom Content
 
 ```swift
 let customPage = PreviewPage(
-    id: UUID(), // Optional custom ID
+    id: UUID(),
     viewControllerProvider: {
-        // Main content - called when page becomes visible
-        try await Task.sleep(for: .seconds(1)) // Simulate loading
+        try? await Task.sleep(for: .seconds(1))
         return UIHostingController(rootView: YourCustomView())
     },
-    thumbnailProvider: { // Optional
-        // Thumbnail shown during loading
-        UIHostingController(rootView: Text("Loading..."))
+    thumbnailViewControllerProvider: {
+        UIHostingController(rootView: ProgressView())
     },
-    activityProvider: { // Optional
-        // Share/activity items
+    activityProvider: {
         UIActivityItemsConfiguration(objects: ["Share this content"])
-    }
+    },
+    attachment: attachment
 )
 ```
 
-### PreviewController
+### `PreviewController`
 
-Displays PreviewPage objects with navigation and transitions.
+Displays `PreviewPage` items with paging, bar hiding on tap, interactive dismiss, and bottom attachments.
 
-```swift
-let controller = PreviewController()
-controller.delegate = self
-controller.previewPages = pages
-controller.currentPreviewItemIndex = selectedIndex
-present(controller, animated: true)
-```
-
-#### Properties
-
-- `previewPages: [PreviewPage]` - Array of pages to display
+- `previewPages: [PreviewPage]` - Pages to display
 - `currentPreviewItemIndex: Int` - Currently visible page index
-- `delegate: PreviewControllerDelegate?` - Delegate for transitions
+- `currentPreviewItem: PreviewPage?` - Currently visible page
+- `delegate: (any PreviewControllerDelegate)?` - Delegate for morphing transitions
+- `setItemAttachmentViews(_ views: [UIView], animated: Bool = true)` - Updates item-specific bottom controls (such as a video seekbar)
 
-### PreviewControllerDelegate
+### `PreviewControllerDelegate`
 
-Supports smooth transitions between your UI and the media viewer.
+Return the source view to animate from when presenting the viewer:
 
 ```swift
 extension YourViewController: PreviewControllerDelegate {
     func previewController(_ controller: PreviewController, transitionViewFor page: PreviewPage) -> UIView? {
-        // Return the view to animate from (e.g., collection view cell)
         guard let indexPath = collectionView.indexPathsForSelectedItems?.first else { return nil }
         return collectionView.cellForItem(at: indexPath)
     }
@@ -127,22 +182,21 @@ extension YourViewController: PreviewControllerDelegate {
 
 ## Requirements
 
-- iOS 17.0+
-- Swift 6.2+
-- Xcode 15.0+
+- iOS 17.0+ / visionOS 2.0+
+- Swift 6.3+
 
 ## Development
 
-MediaViewer is an iOS package, so build it with an iOS destination instead of plain `swift build`.
+MediaViewer targets iOS and visionOS, so build with an iOS destination instead of plain `swift build`:
 
 ```sh
-xcodebuild -scheme MediaViewerSwiftUI -destination generic/platform=iOS build
+xcodebuild build-for-testing -scheme MediaViewer-Package -destination 'generic/platform=iOS Simulator'
 ```
 
 To build the example app:
 
 ```sh
-xcodebuild -scheme Playground -destination generic/platform=iOS build
+xcodebuild -scheme Example -destination 'generic/platform=iOS Simulator' build
 ```
 
 ## Apps Using MediaViewer

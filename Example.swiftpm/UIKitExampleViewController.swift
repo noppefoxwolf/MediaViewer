@@ -56,62 +56,7 @@ final class UIKitExampleViewController: UICollectionViewController {
     private func createDataSource() -> UICollectionViewDiffableDataSource<Int, ExampleItem> {
         let cellRegistration = UICollectionView.CellRegistration<UICollectionViewCell, ExampleItem> { cell, indexPath, item in
             cell.contentConfiguration = UIHostingConfiguration {
-                switch item {
-                case .image(let image, let title):
-                    VStack {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(height: 80)
-                            .clipped()
-                            .cornerRadius(8)
-                        Text(title)
-                            .font(.caption)
-                            .lineLimit(1)
-                    }
-                case .video(_, let title):
-                    VStack {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(Color.black)
-                                .frame(height: 80)
-                            Image(systemName: "play.circle.fill")
-                                .foregroundColor(.white)
-                                .font(.title)
-                        }
-                        Text(title)
-                            .font(.caption)
-                            .lineLimit(1)
-                    }
-                case .text(let text):
-                    VStack {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(Color.blue.opacity(0.2))
-                                .frame(height: 80)
-                            Image(systemName: "doc.text")
-                                .foregroundColor(.blue)
-                                .font(.title)
-                        }
-                        Text(text)
-                            .font(.caption)
-                            .lineLimit(1)
-                    }
-                case .failed:
-                    VStack {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(Color.blue.opacity(0.2))
-                                .frame(height: 80)
-                            Image(systemName: "exclamationmark.circle")
-                                .foregroundColor(.blue)
-                                .font(.title)
-                        }
-                        Text("Failed")
-                            .font(.caption)
-                            .lineLimit(1)
-                    }
-                }
+                ExampleItemThumbnail(item: item)
             }.margins(.all, 0)
         }
         

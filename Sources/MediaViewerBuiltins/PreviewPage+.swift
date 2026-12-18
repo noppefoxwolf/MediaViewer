@@ -4,7 +4,11 @@ import MediaViewer
 
 // Convenience initializers using MediaViewerBuiltins components
 extension PreviewPage {
-    public convenience init(id: UUID = UUID(), image: UIImage) {
+    public convenience init(
+        id: UUID = UUID(),
+        image: UIImage,
+        attachment: PreviewAttachment? = nil
+    ) {
         self.init(
             id: id,
             viewControllerProvider: {
@@ -19,11 +23,16 @@ extension PreviewPage {
                     NSItemProvider(object: image)
                 }
                 return configuration
-            }
+            },
+            attachment: attachment
         )
     }
     
-    public convenience init(id: UUID = UUID(), player: AVPlayer) {
+    public convenience init(
+        id: UUID = UUID(),
+        player: AVPlayer,
+        attachment: PreviewAttachment? = nil
+    ) {
         self.init(
             id: id,
             viewControllerProvider: {
@@ -33,7 +42,8 @@ extension PreviewPage {
                 ThumbnailViewController { [weak player] in
                     await player?.currentItem?.asset.makeThumbnailImage()
                 }
-            }
+            },
+            attachment: attachment
         )
     }
 }

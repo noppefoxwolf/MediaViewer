@@ -35,17 +35,22 @@ struct SwiftUIExampleView: View {
     }
 }
 
-private struct ExampleItemThumbnail: View {
+struct ExampleItemThumbnail: View {
     let item: ExampleItem
 
     var body: some View {
-        VStack {
+        VStack(alignment: .leading, spacing: 4) {
             preview
                 .frame(height: 80)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
             Text(item.title)
-                .font(.caption)
+                .font(.caption.bold())
+                .lineLimit(1)
+
+            Text(item.subtitle)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
     }
@@ -53,7 +58,7 @@ private struct ExampleItemThumbnail: View {
     @ViewBuilder
     private var preview: some View {
         switch item {
-        case .image(let image, _):
+        case .image(let image, _, _, _):
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
@@ -64,18 +69,25 @@ private struct ExampleItemThumbnail: View {
                     .foregroundColor(.white)
                     .font(.title)
             }
-        case .text:
+        case .asyncText:
             ZStack {
                 Color.blue.opacity(0.2)
-                Image(systemName: "doc.text")
+                Image(systemName: "sparkles")
                     .foregroundColor(.blue)
+                    .font(.title)
+            }
+        case .customControls:
+            ZStack {
+                Color.purple.opacity(0.2)
+                Image(systemName: "slider.horizontal.3")
+                    .foregroundColor(.purple)
                     .font(.title)
             }
         case .failed:
             ZStack {
-                Color.blue.opacity(0.2)
+                Color.red.opacity(0.2)
                 Image(systemName: "exclamationmark.circle")
-                    .foregroundColor(.blue)
+                    .foregroundColor(.red)
                     .font(.title)
             }
         }

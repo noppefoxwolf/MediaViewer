@@ -26,14 +26,17 @@ final class MediaViewerTests: XCTestCase {
     func testPreviewPageProviders() async {
         let expectedVC = UIViewController()
         let expectedThumbnailVC = UIViewController()
+        let expectedAttachmentVC = UIViewController()
         let page = PreviewPage(
             viewControllerProvider: { expectedVC },
-            thumbnailViewControllerProvider: { expectedThumbnailVC }
+            thumbnailViewControllerProvider: { expectedThumbnailVC },
+            attachment: PreviewAttachment(id: "shared-caption") { expectedAttachmentVC }
         )
 
         let vc = await page.makeViewController()
         XCTAssertTrue(vc === expectedVC)
         XCTAssertTrue(page.makeThumbnailViewController() === expectedThumbnailVC)
+        XCTAssertTrue(page.attachment?.makeViewController() === expectedAttachmentVC)
         XCTAssertNil(page.makeActivityItemsConfiguration())
     }
 }

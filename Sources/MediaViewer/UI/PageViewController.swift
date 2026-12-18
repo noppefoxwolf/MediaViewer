@@ -1,6 +1,8 @@
 import UIKit
 
 final class PageViewController: UIPageViewController {
+    var onPageChanged: ((UIViewController) -> Void)?
+    
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
@@ -51,6 +53,7 @@ final class PageViewController: UIPageViewController {
                 animated: true,
                 completion: nil
             )
+            onPageChanged?(beforeViewController)
         }
     }
     
@@ -66,6 +69,7 @@ final class PageViewController: UIPageViewController {
                 animated: true,
                 completion: nil
             )
+            onPageChanged?(nextViewController)
         }
     }
 }

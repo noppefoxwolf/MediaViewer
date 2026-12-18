@@ -8,13 +8,13 @@ import PackageDescription
 import AppleProductTypes
 
 let package = Package(
-    name: "Playground",
+    name: "Example",
     platforms: [
         .iOS("17.0")
     ],
     products: [
         .iOSApplication(
-            name: "Playground",
+            name: "Example",
             targets: ["AppModule"],
             bundleIdentifier: "dev.noppe.example",
             teamIdentifier: "FBQ6Z8AF3U",
