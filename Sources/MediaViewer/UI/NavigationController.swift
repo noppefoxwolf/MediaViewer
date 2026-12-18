@@ -1,9 +1,37 @@
 import UIKit
 
-final class NavigationController: WorkaroundNavigationController {
+@MainActor
+protocol NavigationBarUIDelegate: AnyObject {
+    func dismissActionTriggered()
+    func presentActivityActionTriggered()
+}
+
+final class NavigationController: UINavigationController {
+    private let barViewController = BarViewController()
+    
+    weak var uiDelegate: (any NavigationBarUIDelegate)? {
+        get { barViewController.uiDelegate }
+        set { barViewController.uiDelegate = newValue }
+    }
+    
+    var activityBarButtonItem: UIBarButtonItem? {
+        barViewController.navigationItem.rightBarButtonItem
+    }
+    
+    var barBackgroundView: UIView {
+        barViewController.view
+    }
+    
+    init() {
+        super.init(rootViewController: barViewController)
+    }
+    
+    required init?(coder aDecoder: NSCoder) { fatalError() }
+    
     override func viewDidLoad() {
         super.viewDidLoad()
-        setBarHidden(false, animated: false)
+        view.backgroundColor = .clear
+        super.setToolbarHidden(true, animated: false)
         
         let navigationBarAppearance = UINavigationBarAppearance()
         navigationBarAppearance.configureWithTransparentBackground()
@@ -12,11 +40,36 @@ final class NavigationController: WorkaroundNavigationController {
         navigationBar.scrollEdgeAppearance = navigationBarAppearance
         navigationBar.compactScrollEdgeAppearance = navigationBarAppearance
         navigationBar.tintColor = .white
-        
-        hidesBarsOnTap = true
     }
+}
+
+private final class BarViewController: UIViewController {
+    weak var uiDelegate: (any NavigationBarUIDelegate)? = nil
     
-    func setBarHidden(_ hidden: Bool, animated: Bool) {
-        setNavigationBarHidden(hidden, animated: animated)
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            image: UIImage(systemName: "xmark"),
+            primaryAction: UIAction { [weak self] _ in
+                self?.uiDelegate?.dismissActionTriggered()
+            }
+        )
+        
+        if #unavailable(iOS 19) {
+            navigationItem.leftBarButtonItem?.setBackgroundImage(.makeBarBackground(), for: .normal, barMetrics: .default)
+        }
+        
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            image: UIImage(systemName: "ellipsis"),
+            primaryAction: UIAction { [weak self] _ in
+                self?.uiDelegate?.presentActivityActionTriggered()
+            }
+        )
+        
+        if #unavailable(iOS 19) {
+            navigationItem.rightBarButtonItem?.setBackgroundImage(.makeBarBackground(), for: .normal, barMetrics: .default)
+        }
     }
 }

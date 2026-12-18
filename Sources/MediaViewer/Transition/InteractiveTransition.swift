@@ -14,7 +14,7 @@ final class InteractiveTransition: NSObject, UIViewControllerInteractiveTransiti
               let previewController = transitionContext.viewController(forKey: .from) as? PreviewController else {
             return nil
         }
-        return previewController.internalNavigationController.topViewController?.view
+        return previewController.topView
     }
     
     private func animateToPosition(

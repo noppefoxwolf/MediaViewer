@@ -16,10 +16,21 @@ open class PreviewController: UIViewController {
     }
     public weak var delegate: (any PreviewControllerDelegate)? = nil
     
-    let internalNavigationController = NavigationController(
-        navigationBarClass: UINavigationBar.self,
-        toolbarClass: nil
-    )
+    let internalNavigationController = NavigationController()
+    
+    private let contentContainerView: UIView = {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.translatesAutoresizingMaskIntoConstraints = false
+        return view
+    }()
+    
+    private let navigationBarOverlayView: NavigationBarOverlayView = {
+        let view = NavigationBarOverlayView()
+        view.backgroundColor = .clear
+        view.translatesAutoresizingMaskIntoConstraints = false
+        return view
+    }()
     
     private let bottomAttachmentStackView: UIStackView = {
         let stackView = UIStackView()
@@ -70,11 +81,47 @@ open class PreviewController: UIViewController {
     open override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        embed(internalNavigationController)
-        internalNavigationController.setViewControllers([pageViewController], animated: false)
-        internalNavigationController.onNavigationBarHiddenChanged = { [weak self] hidden, animated in
-            self?.setBottomAttachmentHidden(hidden, animated: animated)
-        }
+        
+        view.addSubview(contentContainerView)
+        NSLayoutConstraint.activate([
+            contentContainerView.topAnchor.constraint(equalTo: view.topAnchor),
+            view.bottomAnchor.constraint(equalTo: contentContainerView.bottomAnchor),
+            contentContainerView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: contentContainerView.trailingAnchor),
+        ])
+        
+        addChild(pageViewController)
+        contentContainerView.addSubview(pageViewController.view)
+        pageViewController.view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            pageViewController.view.topAnchor.constraint(equalTo: contentContainerView.topAnchor),
+            contentContainerView.bottomAnchor.constraint(equalTo: pageViewController.view.bottomAnchor),
+            pageViewController.view.leadingAnchor.constraint(equalTo: contentContainerView.leadingAnchor),
+            contentContainerView.trailingAnchor.constraint(equalTo: pageViewController.view.trailingAnchor),
+        ])
+        pageViewController.didMove(toParent: self)
+        
+        view.addSubview(navigationBarOverlayView)
+        NSLayoutConstraint.activate([
+            navigationBarOverlayView.topAnchor.constraint(equalTo: view.topAnchor),
+            view.bottomAnchor.constraint(equalTo: navigationBarOverlayView.bottomAnchor),
+            navigationBarOverlayView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: navigationBarOverlayView.trailingAnchor),
+        ])
+        
+        addChild(internalNavigationController)
+        navigationBarOverlayView.addSubview(internalNavigationController.view)
+        internalNavigationController.view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            internalNavigationController.view.topAnchor.constraint(equalTo: navigationBarOverlayView.topAnchor),
+            navigationBarOverlayView.bottomAnchor.constraint(equalTo: internalNavigationController.view.bottomAnchor),
+            internalNavigationController.view.leadingAnchor.constraint(equalTo: navigationBarOverlayView.leadingAnchor),
+            navigationBarOverlayView.trailingAnchor.constraint(equalTo: internalNavigationController.view.trailingAnchor),
+        ])
+        internalNavigationController.didMove(toParent: self)
+        navigationBarOverlayView.navigationControllerView = internalNavigationController.view
+        navigationBarOverlayView.barBackgroundView = internalNavigationController.barBackgroundView
+        internalNavigationController.uiDelegate = self
         
         view.addSubview(bottomAttachmentStackView)
         NSLayoutConstraint.activate([
@@ -86,7 +133,9 @@ open class PreviewController: UIViewController {
         refreshCurrentPreviewItem()
         pageViewController.delegate = self
         pageViewController.dataSource = self
-        pageViewController.uiDelegate = self
+        
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(onTap))
+        contentContainerView.addGestureRecognizer(tapGesture)
         
         let panGesture = UIPanGestureRecognizer()
         panGesture.delegate = self
@@ -133,13 +182,22 @@ open class PreviewController: UIViewController {
         }
     }
     
+    @objc private func onTap(_ gesture: UITapGestureRecognizer) {
+        setChromeHidden(!internalNavigationController.isNavigationBarHidden, animated: true)
+    }
+    
+    private func setChromeHidden(_ hidden: Bool, animated: Bool) {
+        internalNavigationController.setNavigationBarHidden(hidden, animated: animated)
+        setBottomAttachmentHidden(hidden, animated: animated)
+    }
+    
     @objc private func onPan(_ gesture: UIPanGestureRecognizer) {
         let translation = gesture.translation(in: gesture.view)
         switch gesture.state {
         case .began:
             presenter.interactiveTransition = InteractiveTransition()
             wasBarHidden = internalNavigationController.isNavigationBarHidden
-            internalNavigationController.setBarHidden(true, animated: true)
+            setChromeHidden(true, animated: true)
             dismiss(animated: true)
         case .changed:
             let percentComplete = translation.y / gesture.view!.bounds.height
@@ -161,12 +219,12 @@ open class PreviewController: UIViewController {
             } else {
                 presenter.interactiveTransition?.cancel()
                 presenter.interactiveTransition = nil
-                internalNavigationController.setBarHidden(wasBarHidden, animated: true)
+                setChromeHidden(wasBarHidden, animated: true)
             }
         case .cancelled, .failed:
             presenter.interactiveTransition?.cancel()
             presenter.interactiveTransition = nil
-            internalNavigationController.setBarHidden(wasBarHidden, animated: true)
+            setChromeHidden(wasBarHidden, animated: true)
         default:
             break
         }
@@ -222,9 +280,9 @@ extension PreviewController: UIPageViewControllerDelegate {
     }
 }
 
-extension PreviewController: PageViewControllerUIDelegate {
+extension PreviewController: NavigationBarUIDelegate {
     func dismissActionTriggered() {
-        internalNavigationController.setBarHidden(true, animated: true)
+        setChromeHidden(true, animated: true)
         dismiss(animated: true)
     }
     
@@ -236,7 +294,7 @@ extension PreviewController: PageViewControllerUIDelegate {
         let vc = UIActivityViewController(
             activityItemsConfiguration: configuration
         )
-        vc.popoverPresentationController?.sourceItem = pageViewController.navigationItem.rightBarButtonItem
+        vc.popoverPresentationController?.sourceItem = internalNavigationController.activityBarButtonItem
         present(vc, animated: true)
     }
 }
@@ -249,9 +307,22 @@ extension PreviewController {
     }
     
     internal var topView: UIView? {
-        internalNavigationController
-            .topViewController?
-            .view
+        contentContainerView
+    }
+}
+
+private final class NavigationBarOverlayView: UIView {
+    weak var navigationControllerView: UIView?
+    weak var barBackgroundView: UIView?
+    
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hitView = super.hitTest(point, with: event) else {
+            return nil
+        }
+        if hitView === self || hitView === navigationControllerView || hitView === barBackgroundView {
+            return nil
+        }
+        return hitView
     }
 }
 
