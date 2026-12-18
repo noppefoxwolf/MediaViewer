@@ -12,17 +12,18 @@ public final class PlayerPreviewItemViewController: UIViewController {
 
     private let playerView = AVPlayerView()
     private let contentUnavailableView = UIContentUnavailableView(configuration: .empty())
-    
+
     let player: AVPlayer
     var cancellables: Set<AnyCancellable> = []
-    
+    private var shouldResumeOnAppear = true
+
     public init(player: AVPlayer) {
         self.player = player
         super.init(nibName: nil, bundle: nil)
     }
-    
+
     required init?(coder: NSCoder) { fatalError() }
-    
+
     public override func loadView() {
         view = playerView
         view.addSubview(contentUnavailableView)
@@ -44,11 +45,11 @@ public final class PlayerPreviewItemViewController: UIViewController {
             ]
         )
     }
-    
+
     public override func viewDidLoad() {
         super.viewDidLoad()
         playerView.playerLayer.player = player
-        
+
         player.currentItem?
             .publisher(for: \.error)
             .receive(on: DispatchQueue.main)
@@ -61,21 +62,24 @@ public final class PlayerPreviewItemViewController: UIViewController {
             }
             .store(in: &cancellables)
     }
-    
+
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         logger.debug("\(#function)")
-        player.play()
-        mediaPreviewController?.setItemAttachment {
+        if shouldResumeOnAppear {
+            player.play()
+        }
+        mediaPreviewController?.setItemAttachment(owner: self) {
             SeekbarView(player: player)
         }
     }
-    
+
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         logger.debug("\(#function)")
+        shouldResumeOnAppear = player.rate != 0
         player.pause()
-        mediaPreviewController?.clearItemAttachment()
+        mediaPreviewController?.clearItemAttachment(owner: self)
     }
 }
 

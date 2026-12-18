@@ -181,18 +181,20 @@ open class PreviewController: UIViewController {
     }
 
     public func setItemAttachment<Content: View>(
+        owner: AnyObject? = nil,
         animated: Bool = true,
         @ViewBuilder content: () -> Content
     ) {
         bottomAttachmentModel.setItemAttachment(
             AnyView(content()),
+            ownerID: owner.map(ObjectIdentifier.init),
             animated: animated && isViewLoaded && view.window != nil
         )
     }
 
-    public func clearItemAttachment(animated: Bool = true) {
-        bottomAttachmentModel.setItemAttachment(
-            nil,
+    public func clearItemAttachment(owner: AnyObject? = nil, animated: Bool = true) {
+        bottomAttachmentModel.clearItemAttachment(
+            ownerID: owner.map(ObjectIdentifier.init),
             animated: animated && isViewLoaded && view.window != nil
         )
     }
