@@ -6,6 +6,19 @@ internal struct BottomAttachmentOverlayView: View {
     var body: some View {
         if model.hasVisibleAttachments {
             VStack(alignment: .leading, spacing: 8) {
+                if let pageGroup = model.pageGroup {
+                    PageGroupIndicatorView(
+                        numberOfPages: pageGroup.count,
+                        currentPage: pageGroup.currentOffset,
+                        onSelectPage: { offset in
+                            if let pageIndex = pageGroup.pageIndex(forOffset: offset) {
+                                model.selectPageAction?(pageIndex)
+                            }
+                        }
+                    )
+                    .frame(maxWidth: .infinity, alignment: .center)
+                }
+
                 if let attachmentView = model.attachmentView {
                     attachmentView
                         .id(model.attachmentID)
