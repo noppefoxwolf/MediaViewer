@@ -224,4 +224,27 @@ struct PreviewControllerTests {
         transition.cancel(completion: nil)
         transition.finish(completion: nil)
     }
+
+    @Test
+    func tapGestureRequiresDoubleTapFailure() {
+        let controller = PreviewController()
+        controller.loadViewIfNeeded()
+
+        let singleTap = UITapGestureRecognizer()
+        let doubleTap = UITapGestureRecognizer()
+        doubleTap.numberOfTapsRequired = 2
+        let tripleTap = UITapGestureRecognizer()
+        tripleTap.numberOfTapsRequired = 3
+
+        #expect(!controller.gestureRecognizer(controller.tapGesture, shouldRequireFailureOf: singleTap))
+        #expect(controller.gestureRecognizer(controller.tapGesture, shouldRequireFailureOf: doubleTap))
+        #expect(controller.gestureRecognizer(controller.tapGesture, shouldRequireFailureOf: tripleTap))
+        #expect(!controller.gestureRecognizer(singleTap, shouldRequireFailureOf: doubleTap))
+
+        let container = UIView()
+        let child = UIView()
+        child.addGestureRecognizer(doubleTap)
+        container.addSubview(child)
+        controller.registerDoubleTapFailureRequirements(in: container)
+    }
 }

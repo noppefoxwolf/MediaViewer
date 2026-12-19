@@ -79,6 +79,20 @@ extension PreviewController {
         return containsZoomedScrollView(in: itemView)
     }
 
+    func registerDoubleTapFailureRequirements(in rootView: UIView) {
+        for gesture in rootView.gestureRecognizers ?? [] {
+            guard let otherTap = gesture as? UITapGestureRecognizer,
+                  otherTap !== tapGesture,
+                  otherTap.numberOfTapsRequired >= 2 else {
+                continue
+            }
+            tapGesture.require(toFail: otherTap)
+        }
+        for subview in rootView.subviews {
+            registerDoubleTapFailureRequirements(in: subview)
+        }
+    }
+
     private func containsZoomedScrollView(in view: UIView) -> Bool {
         if let scrollView = view as? UIScrollView,
            scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 {
@@ -128,6 +142,6 @@ extension PreviewController: UIGestureRecognizerDelegate {
               let otherTap = otherGestureRecognizer as? UITapGestureRecognizer else {
             return false
         }
-        return otherTap.numberOfTapsRequired == 2
+        return otherTap.numberOfTapsRequired >= 2
     }
 }
