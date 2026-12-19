@@ -18,6 +18,7 @@ internal struct BottomAttachmentOverlayView: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(alignment: .bottom) {
                 LinearGradient(
                     colors: [.clear, .black.opacity(0.65)],
@@ -25,7 +26,7 @@ internal struct BottomAttachmentOverlayView: View {
                     endPoint: .bottom
                 )
                 .padding(.top, -32)
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(edges: [.bottom, .horizontal])
                 .allowsHitTesting(false)
             }
             .transition(.opacity)
