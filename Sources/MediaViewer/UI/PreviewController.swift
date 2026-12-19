@@ -112,6 +112,12 @@ open class PreviewController: UIViewController {
         bottomAttachmentModel.dismissAction = DismissMediaViewerAction { [weak self] in
             self?.dismissActionTriggered()
         }
+        bottomAttachmentModel.selectPageAction = { [weak self] targetIndex in
+            guard let self, targetIndex != self.currentPreviewItemIndex else { return }
+            let direction: UIPageViewController.NavigationDirection =
+                targetIndex > self.currentPreviewItemIndex ? .forward : .reverse
+            self.moveToPage(at: targetIndex, direction: direction)
+        }
 
         view.addSubview(navigationBarOverlayView)
         NSLayoutConstraint.activate([
@@ -205,7 +211,11 @@ open class PreviewController: UIViewController {
     }
 
     func updatePageAttachment() {
-        bottomAttachmentModel.setAttachment(currentPreviewItem?.attachment)
+        let pageGroup = PageGroupIndicatorState.resolve(
+            attachmentIDs: previewPages.map { $0.attachment?.id },
+            currentIndex: currentPreviewItemIndex
+        )
+        bottomAttachmentModel.setAttachment(currentPreviewItem?.attachment, pageGroup: pageGroup)
     }
 
     func setChromeHidden(_ hidden: Bool, animated: Bool) {

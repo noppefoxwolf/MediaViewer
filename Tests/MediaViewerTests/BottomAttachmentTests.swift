@@ -1,3 +1,4 @@
+import MediaViewerCore
 import SwiftUI
 import Testing
 @testable import MediaViewer
@@ -107,5 +108,30 @@ struct BottomAttachmentTests {
         }
         customAction()
         #expect(counter.value == 1)
+    }
+
+    @Test
+    func sharedAttachmentUpdatesPageGroupWithoutRebuildingView() {
+        let model = BottomAttachmentModel()
+        let counter = TestCounter()
+
+        let shared = PreviewAttachment(id: "group-1") {
+            counter.value += 1
+            return Text("Shared")
+        }
+
+        let firstGroup = PageGroupIndicatorState(groupID: "group-1", startIndex: 0, count: 3, currentOffset: 0)
+        let secondGroup = PageGroupIndicatorState(groupID: "group-1", startIndex: 0, count: 3, currentOffset: 1)
+
+        model.setAttachment(shared, pageGroup: firstGroup)
+        #expect(counter.value == 1)
+        #expect(model.pageGroup == firstGroup)
+
+        model.setAttachment(shared, pageGroup: secondGroup)
+        #expect(counter.value == 1)
+        #expect(model.pageGroup == secondGroup)
+
+        model.setAttachment(nil, pageGroup: nil)
+        #expect(model.pageGroup == nil)
     }
 }

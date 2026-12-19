@@ -9,7 +9,9 @@ internal final class BottomAttachmentModel {
     private var state = BottomAttachmentState<ObjectIdentifier>()
     var attachmentView: AnyView? = nil
     var itemAttachmentView: AnyView? = nil
+    var pageGroup: PageGroupIndicatorState? = nil
     var dismissAction = DismissMediaViewerAction()
+    var selectPageAction: (@MainActor (Int) -> Void)? = nil
 
     var attachmentID: String? {
         state.attachmentID
@@ -23,7 +25,8 @@ internal final class BottomAttachmentModel {
         state.hasVisibleAttachments
     }
 
-    func setAttachment(_ attachment: PreviewAttachment?) {
+    func setAttachment(_ attachment: PreviewAttachment?, pageGroup: PageGroupIndicatorState? = nil) {
+        self.pageGroup = pageGroup
         guard state.updatePageAttachment(id: attachment?.id) else {
             return
         }
