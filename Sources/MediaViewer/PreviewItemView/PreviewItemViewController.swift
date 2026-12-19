@@ -33,6 +33,14 @@ final class PreviewItemViewController: UIViewController {
             guard let self, !Task.isCancelled else { return }
             thumbnailVC?.digup()
             self.embed(contentVC)
+            self.mediaPreviewController?.registerDoubleTapFailureRequirements(in: contentVC.view)
+        }
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        if parent != nil, isViewLoaded {
+            mediaPreviewController?.registerDoubleTapFailureRequirements(in: view)
         }
     }
 }

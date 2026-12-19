@@ -60,6 +60,7 @@ extension PreviewController: UIPageViewControllerDelegate {
         if let currentViewController = currentPreviewItemViewController {
             currentPreviewItemIndex = currentViewController.index
             updatePageAttachment()
+            registerDoubleTapFailureRequirements(in: currentViewController.view)
         }
     }
 }
