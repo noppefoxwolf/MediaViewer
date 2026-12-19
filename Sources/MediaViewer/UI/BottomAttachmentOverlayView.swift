@@ -34,11 +34,15 @@ internal struct BottomAttachmentOverlayView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(alignment: .bottom) {
                 LinearGradient(
-                    colors: [.clear, .black.opacity(0.65)],
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black.opacity(0.55), location: 0.35),
+                        .init(color: .black.opacity(0.85), location: 1.0),
+                    ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .padding(.top, -32)
+                .padding(.top, -48)
                 .ignoresSafeArea(edges: [.bottom, .horizontal])
                 .allowsHitTesting(false)
             }
